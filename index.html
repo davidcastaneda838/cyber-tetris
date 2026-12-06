@@ -398,6 +398,7 @@
       flashRows = null;
       spawnClearParticles(rows);   // reads cell colors before they vanish
       const cleared = clearLines();
+      shake(SHAKE_CLEAR_BASE + SHAKE_CLEAR_PER * cleared);
       score += LINE_POINTS[cleared] * level;
       lines += cleared;
       level = 1 + Math.floor(lines / 10);
@@ -693,6 +694,7 @@
       while (!collides(piece.matrix, piece.x, piece.y + 1)) {
         piece.y++;
       }
+      shake(SHAKE_HARD);
       lockPiece();
       render();
     }
@@ -952,6 +954,20 @@
     let fxLast = 0;
     let fxFrameMs = 0;
 
+    // ---- Screen shake ----
+    // A translate transform on the board wrapper (board + fx particles
+    // move together; the HUD stays still). Magnitude decays each frame,
+    // even while paused, so the board never freezes off-grid.
+    const SHAKE_HARD = 3;         // px on a hard drop
+    const SHAKE_CLEAR_BASE = 3;   // px for any clear
+    const SHAKE_CLEAR_PER = 2;    // extra px per cleared line
+    let shakeMag = 0;
+    const boardwrap = document.getElementById("boardwrap");
+
+    function shake(mag) {
+      shakeMag = Math.max(shakeMag, mag);
+    }
+
     // One burst per cleared row: 2-3 particles per doomed cell, in the
     // cell's own color. (Called while the cells still exist.)
     function spawnClearParticles(rows) {
@@ -996,6 +1012,16 @@
         }
         fxCtx.globalAlpha = 1;
       }
+      // Shake: random jitter within the decaying magnitude
+      if (shakeMag > 0.3) {
+        const dx = (Math.random() - 0.5) * 2 * shakeMag;
+        const dy = (Math.random() - 0.5) * 2 * shakeMag;
+        boardwrap.style.transform = "translate(" + dx.toFixed(1) + "px, " + dy.toFixed(1) + "px)";
+        shakeMag *= 0.82;
+      } else if (shakeMag) {
+        shakeMag = 0;
+        boardwrap.style.transform = "";
+      }
       requestAnimationFrame(fxFrame);
     }
 
@@ -1008,6 +1034,8 @@
     window.__fx = {
       get count() { return particles.length; },
       get frameMs() { return Math.round(fxFrameMs * 10) / 10; },
+      get shake() { return shakeMag; },
+      get transform() { return boardwrap.style.transform; },
     };
   </script>
 </body>

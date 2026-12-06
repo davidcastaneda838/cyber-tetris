@@ -45,7 +45,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- Step 18 IN PROGRESS: screen shake. Plan: shake magnitude state applied as a translate transform on #boardwrap (board + fx particles move together; HUD stays still) updated inside the existing fx rAF loop with ~0.82/frame decay; triggers: hard drop (3px) and line clears (3px + 2px per line); decays even while paused so the board never freezes off-grid. Next: agent-verify (magnitude on both triggers, clear > hard drop, transform applied then cleared), then present for review.
+- Step 19: juice end-to-end verification — the USER plays one full game with all juice active (fresh game in their tab) and approves the feel: flash + particles + lock pulse + shake layered on the themed visuals, plus the intact game loop. Passed = Phase 3 complete; then Phase 4 (sound) gets broken down into "Next up".
 
 ## Next up
 
@@ -55,8 +55,7 @@
 - [x] step 15: line-clear flash — locks that complete rows enter a 150ms flash state (FLASH_MS/FLASH_STEP constants, pause-aware flashStep countdown via setInterval): piece goes null, gravity + input hold, full rows burn out white (alpha 0.75→0.25) then clearLines() + scoring + next piece run in finishClear(); flash overlay drawn before pause dimming so a frozen flash stays visible; R cancels cleanly; agent-verified (flash engage/release, exact marker shift III0000III, +100 scoring, pause-hold through the window, plain locks unaffected) + approved by user review 2026-12-06
 - [x] step 16: line-clear particles — transparent fx canvas overlaid on the board's paint area (pointer-events none); at finishClear each doomed cell sprays 2-3 glowing particles in its own color (240 cap), upward velocity + gravity + fade over 0.45-0.8s, drawn with the shared radial-glow sprites; own rAF loop (~16.6ms), pause clears the overlay, post-game-over bursts play out; agent-verified (27 particles single clear / 52 double, full fade to zero lit pixels, frame budget) + approved by user review 2026-12-06
 - [x] step 17: lock feedback — startLockPulse() records locked cells + color on the non-flash lock path; white overlay on those cells fades over ~120ms (PULSE_MS) via pause-aware 30ms countdown; R/restart cancels; agent-verified (hard-drop pulse 4 cells, gravity-tick pulse caught mid-fade, fade to null, pause-hold with frozen left value) + approved by user review 2026-12-06
-- [ ] step 18: screen shake — small board shake on hard drop and on line clears (scaled by lines cleared); easy-to-tune constants
-  check: shake visible on hard drop and clears; intensity modest; no console errors
+- [x] step 18: screen shake — translate transform on #boardwrap (board + fx move together, HUD still) updated in the fx rAF loop with 0.82/frame decay; triggers: hard drop (SHAKE_HARD 3px) and clears (SHAKE_CLEAR_BASE 3px + SHAKE_CLEAR_PER 2px per line); decays even while paused so the board never freezes off-grid; agent-verified (peaks 3.0/4.1/5.7 for hard/1-line/2-line, ordering, transform cleanup) + approved by user review 2026-12-06
 - [ ] step 19: juice end-to-end verification — user plays and approves the feel of the enhanced game
   check: user plays one full game with all juice active and approves
 
