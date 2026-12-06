@@ -39,7 +39,7 @@
     const ctx = canvas.getContext("2d");
 
     // Board model: occupied-cell grid. 0 = empty, 1 = filled.
-    // Locked pieces get written here in a later step.
+    // Locked pieces are written here; the falling piece stays separate.
     const board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
 
     // All 7 tetrominoes as matrices of 1s.
@@ -112,12 +112,26 @@
       return false;
     }
 
+    // Write the current piece into the board grid and spawn the next one.
+    // (A spawn that lands on a full stack ends the game — handled in step 8.)
+    function lockPiece() {
+      const { matrix, x, y } = piece;
+      for (let r = 0; r < matrix.length; r++) {
+        for (let c = 0; c < matrix[r].length; c++) {
+          if (matrix[r][c]) board[y + r][x + c] = 1;
+        }
+      }
+      piece = spawnPiece();
+    }
+
     // One gravity tick: the piece falls one row when nothing blocks it.
-    // Nothing else happens yet — locking onto the stack arrives in step 5.
+    // When it can no longer descend, it locks onto the stack.
     function tick() {
       if (paused) return;
       if (!collides(piece.matrix, piece.x, piece.y + 1)) {
         piece.y++;
+      } else {
+        lockPiece();
       }
       render();
     }
@@ -157,8 +171,21 @@
       }
     }
 
+    // Draw the locked stack from the board grid (a dimmer gray than the
+    // falling piece so stacking is easy to read in the plain theme).
+    function drawStack() {
+      ctx.fillStyle = "#666";
+      for (let r = 0; r < ROWS; r++) {
+        for (let c = 0; c < COLS; c++) {
+          if (!board[r][c]) continue;
+          ctx.fillRect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2);
+        }
+      }
+    }
+
     function render() {
       drawBoard();
+      drawStack();
       drawPiece();
       if (paused) {
         ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
@@ -191,12 +218,13 @@
       render();
     }
 
-    // Hard drop: slam the piece straight down as far as it can go.
-    // Locking on landing arrives in step 5 — for now it just rests there.
+    // Hard drop: slam the piece straight down as far as it can go,
+    // then lock it immediately.
     function hardDrop() {
       while (!collides(piece.matrix, piece.x, piece.y + 1)) {
         piece.y++;
       }
+      lockPiece();
       render();
     }
 
@@ -235,6 +263,7 @@
     // piece without touching game logic. Harmless during play.
     window.__tetris = {
       get piece() { return piece; },
+      get board() { return board; },
       get paused() { return paused; },
       force(name, x, y, matrix) {
         piece = { name, matrix: matrix || SHAPES[name], x, y };
