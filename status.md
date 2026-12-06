@@ -30,7 +30,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- Nothing yet. Next unchecked step: step 2 — gravity + first tetromino.
+- Nothing yet. Next unchecked step: step 3 — all 7 tetrominoes with random spawn + rotation.
 
 ## Next up
 
@@ -38,8 +38,7 @@
 <!-- EVERY step needs a `check:` line — the runnable command or exact manual action that proves it done. -->
 
 - [x] step 1: game page scaffold — `index.html` created: 10×20 canvas board (300×600, 30px cells), black background, faint cell grid, styled border; verified in browser, no console errors
-- [ ] step 2: gravity + first tetromino — one piece spawns at top and falls one row per tick, stops at the floor
-  check: open page — a piece falls row by row to the bottom and stays there
+- [x] step 2: gravity + first tetromino — board model (occupied-cell grid), collision check, 500ms game tick, I-piece spawns at top and falls to the floor; verified by pixel-scanning the piece's column at spawn / mid-fall / floor, no console errors
 - [ ] step 3: all 7 tetrominoes — random spawn from the full set (I, O, T, S, Z, J, L), rotation works
   check: reload the page several times — different pieces appear; rotation changes the piece's orientation (even at walls where possible)
 - [ ] step 4: keyboard controls — ← → move, ↑ rotate, ↓ soft drop, Space hard drop, P pause
