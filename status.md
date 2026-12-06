@@ -15,7 +15,7 @@
 - Stack: HTML + CSS + JavaScript in ONE file (`index.html`) — no build tools, no dependencies; opens directly in any browser. WHY: keeps the game maximally portable and the project beginner-friendly.
 - Rendering: HTML5 `<canvas>`. WHY: fast, well-suited to a tile grid, and gives full pixel control for the later neon/glow theme.
 - Board: 10 × 20 cells. WHY: the classic Tetris standard.
-- Controls (keyboard only for MVP): ← → move, ↑ rotate, ↓ soft drop, Space hard drop, P pause. Touch controls are parked in the backlog.
+- Controls (keyboard only for MVP): ← → move, ↑ rotate, ↓ soft drop, Space hard drop, P pause, R restart. Touch controls are parked in the backlog.
 - Workflow discipline: this project follows the `idea-to-ship` workflow — MVP (plain styling, playable core) FIRST, cyberpunk theme and polish AFTER the core is done. Scope goes into the backlog, never into the current step.
 - Git: one commit per step, messages formatted `step N: description`
 - Progress is tracked only in this file; a step gets checked off ONLY when it is built, agent-verified, AND approved by the user (review gate, AGENTS.md rule 3) — added 2026-12-06 after steps 4-6 were checked off without user review.
@@ -30,7 +30,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- Step 8: game over + restart. Plan: after each lock, if the freshly spawned piece collides immediately, set gameOver (ticks + input freeze except R); GAME OVER overlay on canvas; R restarts (reset board, score, lines, level, speed, piece queue). Next: build, agent-verify (forced game over, frozen input, full restart state), then present for user review.
+- Step 9: MVP end-to-end verification — the USER plays one full game start → game over in the browser tab (plain styling), confirming: movement, rotation, drops, line clears, score/level, game over, restart — all without errors. No code expected; if the user flags anything, it reopens the relevant step. After sign-off, the MVP is done and Phase 2 (cyberpunk theme) gets broken down into "Next up".
 
 ## Next up
 
@@ -44,8 +44,7 @@
 - [x] step 5: collision + locking + stacking — lockPiece() writes the matrix into the board grid and spawns the next piece; locks on gravity tick when descent is blocked AND immediately on hard drop; drawStack() renders locked cells (dimmer gray); agent-verified (exact stack cells, no overlap) + approved by user review 2026-12-06
 - [x] step 6: line clears — clearLines() keeps non-full rows in order, pads empty rows on top (handles multi-row clears); runs on every lock; agent-verified (single clear with shift-down, double clear) + approved by user review 2026-12-06
 - [x] step 7: score, level, speed-up + next-piece preview — HUD panel (SCORE/LEVEL/LINES) + 4×4 NEXT preview canvas; scoring 100/300/500/800 × level (triggering line scores at old level, standard); level = 1 + floor(lines/10); gravity 500ms × 0.85^(level-1), floor 80ms, via self-scheduling timeout; agent-verified (score math incl. double clear, level-up boundary, 261ms ticks at level 5 → 5 rows/1.5s vs 3 at level 1, preview queue rotation) + 2 layout bugs fixed + approved by user review 2026-12-06
-- [ ] step 8: game over + restart — reaching the top ends the game; a restart control resets everything
-  check: stack pieces to the top — a game-over state appears; restart clears the board and starts a fresh game
+- [x] step 8: game over + restart — gameOver set when a freshly spawned piece immediately collides after a lock; ticks + input freeze (except R; P ignored); GAME OVER overlay with "press R to restart"; restart() wipes board and resets score/lines/level/speed/piece queue; agent-verified (forced top-out, frozen input+gravity, full restart state, input live again) + approved by user review 2026-12-06
 - [ ] step 9: MVP end-to-end verification — full manual playthrough of the finished core (plain styling)
   check: play one full game start → game over: movement, rotation, drops, line clears, score/level, game over, and restart all work without errors
 
