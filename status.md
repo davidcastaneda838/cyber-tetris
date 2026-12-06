@@ -15,11 +15,12 @@
 - Stack: HTML + CSS + JavaScript in ONE file (`index.html`) — no build tools, no dependencies; opens directly in any browser. WHY: keeps the game maximally portable and the project beginner-friendly.
 - Rendering: HTML5 `<canvas>`. WHY: fast, well-suited to a tile grid, and gives full pixel control for the neon/glow theme.
 - Board: 10 × 20 cells. WHY: the classic Tetris standard.
-- Controls (keyboard only for MVP): ← → move, ↑ rotate, ↓ soft drop, Space hard drop, P pause, R restart. Touch controls are parked in the backlog.
-- Workflow discipline: this project follows the `idea-to-ship` workflow — playable core FIRST (done), theme SECOND (done), juice/polish AFTER. Scope goes into the backlog, never into the current step.
-- Git: one commit per step, messages formatted `step N: description`; milestone git tags (v0.1-mvp, v0.2-theme)
+- Controls (keyboard only for MVP): ← → move, ↑ rotate, ↓ soft drop, Space hard drop, P pause, R restart, M mute (step 23). Touch controls are parked in the backlog.
+- Workflow discipline: this project follows the `idea-to-ship` workflow — playable core FIRST (done), theme SECOND (done), juice THIRD (done), sound + polish AFTER. Scope goes into the backlog, never into the current step.
+- Git: one commit per step, messages formatted `step N: description`; milestone git tags (v0.1-mvp, v0.2-theme, v0.3-juice)
 - Progress is tracked only in this file; a step gets checked off ONLY when it is built, agent-verified, AND approved by the user (review gate, AGENTS.md rule 3) — added 2026-12-06 after steps 4-6 were checked off without user review.
 - Visual language (locked in by user review): blocks = glossy PCB "chips" with per-piece printed circuit motifs (PRINTS map) + per-piece neon palette (COLORS map); board cells store the piece NAME so locks keep their color; block sprites pre-rendered to offscreen canvases (SPRITE_PAD glow margin) and stamped with drawImage; scanlines cover the BACKDROP ONLY (user: blocks looked blurry under them); animated electron-circuit backdrop on its own rAF loop; monospace typography with neon glow; overlay text via drawOverlayText().
+- Juice architecture (locked in by review): line-clear flash = 150ms pause-aware countdown state (piece null during flash; finishClear() does clear+score+spawn); particles on a transparent fx canvas over the board with shared radial-glow sprites (bgDot); lock pulse 120ms on non-flash locks; screen shake = decaying translate transform on #boardwrap (SHAKE_* constants); fx rAF loop drives particles + shake.
 
 ## Done
 
@@ -40,29 +41,37 @@
 - [x] step 12: themed backdrop + animated circuit — dark blue-violet radial gradient (brightened after user feedback), CRT scanline overlay, neon cyan board frame + restyled HUD/preview panels; PLUS user-requested animated circuit backdrop: pre-rendered PCB trace layer (manhattan routing, vias, end pads) with glowing palette-colored electron pulses + trails on an independent rAF loop (auto-suspends when tab hidden); density tuned up to 20 traces / 40 electrons at user request; agent-verified (counts, electron motion at ~69px/s, frameMs ~16.7, playability) + approved by user review 2026-12-06
 - [x] step 13: typography + overlays — monospace type stack page-wide; uppercase letter-spaced title with layered cyan neon glow; HUD labels cyan + letter-spaced with glow, values near-white; canvas overlays restyled via drawOverlayText() (PAUSED cyan glow, GAME OVER red glow + cyan PRESS-R-TO-RESTART); scanlines lifted above the backdrop but BELOW the game after user reported blurry blocks; robustness fix: drawStack skips unknown cell values instead of throwing; agent-verified via normal/paused/game-over screenshots, no console errors + approved by user review 2026-12-06
 - [x] step 14: theme end-to-end verification — user played a full game on the themed build and approved the complete look; passed 2026-12-06. PHASE 2 (cyberpunk theme) COMPLETE.
+- [x] step 15: line-clear flash — locks that complete rows enter a 150ms flash state (FLASH_MS/FLASH_STEP constants, pause-aware flashStep countdown via setInterval): piece goes null, gravity + input hold, full rows burn out white (alpha 0.75→0.25) then clearLines() + scoring + next piece run in finishClear(); flash overlay drawn before pause dimming so a frozen flash stays visible; R cancels cleanly; agent-verified (flash engage/release, exact marker shift III0000III, +100 scoring, pause-hold through the window, plain locks unaffected) + approved by user review 2026-12-06
+- [x] step 16: line-clear particles — transparent fx canvas overlaid on the board's paint area (pointer-events none); at finishClear each doomed cell sprays 2-3 glowing particles in its own color (240 cap), upward velocity + gravity + fade over 0.45-0.8s, drawn with the shared radial-glow sprites; own rAF loop (~16.6ms), pause clears the overlay, post-game-over bursts play out; agent-verified (27 particles single clear / 52 double, full fade to zero lit pixels, frame budget) + approved by user review 2026-12-06
+- [x] step 17: lock feedback — startLockPulse() records locked cells + color on the non-flash lock path; white overlay on those cells fades over ~120ms (PULSE_MS) via pause-aware 30ms countdown; R/restart cancels; agent-verified (hard-drop pulse 4 cells, gravity-tick pulse caught mid-fade, fade to null, pause-hold with frozen left value) + approved by user review 2026-12-06
+- [x] step 18: screen shake — translate transform on #boardwrap (board + fx move together, HUD still) updated in the fx rAF loop with 0.82/frame decay; triggers: hard drop (SHAKE_HARD 3px) and clears (SHAKE_CLEAR_BASE 3px + SHAKE_CLEAR_PER 2px per line); decays even while paused so the board never freezes off-grid; agent-verified (peaks 3.0/4.1/5.7 for hard/1-line/2-line, ordering, transform cleanup) + approved by user review 2026-12-06
+- [x] step 19: juice end-to-end verification — user played a full game with all juice active and approved the feel; passed 2026-12-06. PHASE 3 (juice) COMPLETE.
 
 ## In progress
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- Step 19: juice end-to-end verification — the USER plays one full game with all juice active (fresh game in their tab) and approves the feel: flash + particles + lock pulse + shake layered on the themed visuals, plus the intact game loop. Passed = Phase 3 complete; then Phase 4 (sound) gets broken down into "Next up".
+- Phase 3 (juice) complete and user-verified (steps 15-19). Phase 4 (sound) is broken down in "Next up" below; next work: step 20 — SFX core.
 
 ## Next up
 
 <!-- The next ~10 bite-size steps as checkboxes. One step = few files + one commit. -->
 <!-- EVERY step needs a `check:` line — the runnable command or exact manual action that proves it done. -->
 
-- [x] step 15: line-clear flash — locks that complete rows enter a 150ms flash state (FLASH_MS/FLASH_STEP constants, pause-aware flashStep countdown via setInterval): piece goes null, gravity + input hold, full rows burn out white (alpha 0.75→0.25) then clearLines() + scoring + next piece run in finishClear(); flash overlay drawn before pause dimming so a frozen flash stays visible; R cancels cleanly; agent-verified (flash engage/release, exact marker shift III0000III, +100 scoring, pause-hold through the window, plain locks unaffected) + approved by user review 2026-12-06
-- [x] step 16: line-clear particles — transparent fx canvas overlaid on the board's paint area (pointer-events none); at finishClear each doomed cell sprays 2-3 glowing particles in its own color (240 cap), upward velocity + gravity + fade over 0.45-0.8s, drawn with the shared radial-glow sprites; own rAF loop (~16.6ms), pause clears the overlay, post-game-over bursts play out; agent-verified (27 particles single clear / 52 double, full fade to zero lit pixels, frame budget) + approved by user review 2026-12-06
-- [x] step 17: lock feedback — startLockPulse() records locked cells + color on the non-flash lock path; white overlay on those cells fades over ~120ms (PULSE_MS) via pause-aware 30ms countdown; R/restart cancels; agent-verified (hard-drop pulse 4 cells, gravity-tick pulse caught mid-fade, fade to null, pause-hold with frozen left value) + approved by user review 2026-12-06
-- [x] step 18: screen shake — translate transform on #boardwrap (board + fx move together, HUD still) updated in the fx rAF loop with 0.82/frame decay; triggers: hard drop (SHAKE_HARD 3px) and clears (SHAKE_CLEAR_BASE 3px + SHAKE_CLEAR_PER 2px per line); decays even while paused so the board never freezes off-grid; agent-verified (peaks 3.0/4.1/5.7 for hard/1-line/2-line, ordering, transform cleanup) + approved by user review 2026-12-06
-- [ ] step 19: juice end-to-end verification — user plays and approves the feel of the enhanced game
-  check: user plays one full game with all juice active and approves
+- [ ] step 20: SFX core — tiny Web Audio synth (no audio files): blips for move / rotate / soft drop, thud for hard drop, tick for lock; AudioContext created lazily and resumed on the first keydown (autoplay policy); master gain node for later volume control
+  check: each action makes its own distinct short sound; no sound before the first keypress; no console errors
+- [ ] step 21: event SFX — line-clear chime that rises with lines cleared (double/triple/tetris sound bigger), level-up fanfare, game-over sting
+  check: clearing 1 vs 2+ lines sounds different; level-up and game over have their own stingers; no console errors
+- [ ] step 22: music — simple chiptune loop (original arpeggio/bass line, no copyrighted melody) scheduled via the audio clock so it loops without gaps; keeps playing across level changes
+  check: music loops seamlessly during play; does not stutter on garbage collection or level-ups
+- [ ] step 23: volume control + pause behavior — M toggles mute, on-screen volume slider, music stops/holds while paused and on game over while SFX stay silent too; state survives restart sensibly
+  check: M mutes/unmutes instantly; slider changes loudness; pause silences music; restart keeps the mute preference
+- [ ] step 24: sound end-to-end verification — user plays a full game with sound on and approves
+  check: user plays one full game with sound and approves the mix
 
 ## Backlog
 
 <!-- Coarse phases. Do NOT fully detail these; only break down the next phase when "Next up" empties. -->
 
-- Phase 4: Sound — Web Audio chiptune SFX + music (moves on pause, volume control)
 - Phase 5: Ship — high-score persistence (localStorage), final polish pass, changelog
 - Parking lot (ideas, not committed): touch/on-screen controls for phones, ghost piece, hold piece, T-spin bonuses, prefers-reduced-motion support for backdrop/juice
