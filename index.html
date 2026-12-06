@@ -325,6 +325,7 @@
         if (!collides(rotated, piece.x + dx, piece.y)) {
           piece.matrix = rotated;
           piece.x += dx;
+          sfxRotate();
           return true;
         }
       }
@@ -350,7 +351,9 @@
     // so locked cells remember their color). If the lock completes rows,
     // flash them before clearing; otherwise pull the next piece now.
     // (A spawn that lands on a full stack ends the game — handled in step 8.)
-    function lockPiece() {
+    // skipSfx: hard drop plays its own thud instead of the lock tick.
+    function lockPiece(skipSfx) {
+      if (!skipSfx) sfxLock();
       const { name, matrix, x, y } = piece;
       for (let r = 0; r < matrix.length; r++) {
         for (let c = 0; c < matrix[r].length; c++) {
@@ -667,6 +670,92 @@
       }
     }
 
+    // ---- Audio (Web Audio synth) ----
+    // Tiny synthesized SFX — no audio files. The AudioContext is created
+    // lazily on the first keydown (browsers block audio until a user
+    // gesture), and every sound routes through one master gain node so a
+    // volume control can be added later. Before the first keypress the
+    // context is null and every sfx_*() is a silent no-op, so a page
+    // sitting open with gravity alone never makes a sound.
+
+    let audioCtx = null;
+    let masterGain = null;
+    const MASTER_VOLUME = 0.5;
+
+    // Debug log of sounds that actually played (capped), for verification.
+    const sfxLog = [];
+
+    function ensureAudio() {
+      if (!audioCtx) {
+        const AC = window.AudioContext || window.webkitAudioContext;
+        if (!AC) return;   // no Web Audio: game stays playable but silent
+        audioCtx = new AC();
+        masterGain = audioCtx.createGain();
+        masterGain.gain.value = MASTER_VOLUME;
+        masterGain.connect(audioCtx.destination);
+      }
+      if (audioCtx.state === "suspended") audioCtx.resume();
+    }
+
+    // One synthesized note: oscillator + exponential decay envelope.
+    // `end` (optional) slides the pitch down, e.g. the hard-drop thud.
+    function tone({ freq, end, type = "square", ms = 50, vol = 0.12, when = 0 }) {
+      if (!audioCtx || !masterGain) return;
+      const t0 = audioCtx.currentTime + when;
+      const dur = ms / 1000;
+      const osc = audioCtx.createOscillator();
+      const g = audioCtx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, t0);
+      if (end) osc.frequency.exponentialRampToValueAtTime(end, t0 + dur);
+      g.gain.setValueAtTime(vol, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      osc.connect(g).connect(masterGain);
+      osc.start(t0);
+      osc.stop(t0 + dur + 0.03);
+    }
+
+    function logSfx(name, freqs) {
+      sfxLog.push({ name, freqs, at: performance.now() });
+      if (sfxLog.length > 40) sfxLog.shift();
+    }
+
+    // Move: short high blip.
+    function sfxMove() {
+      if (!audioCtx) return;
+      logSfx("move", [660]);
+      tone({ freq: 660, type: "square", ms: 40, vol: 0.08 });
+    }
+
+    // Rotate: quick two-note ascending chirp.
+    function sfxRotate() {
+      if (!audioCtx) return;
+      logSfx("rotate", [520, 780]);
+      tone({ freq: 520, type: "square", ms: 30, vol: 0.09 });
+      tone({ freq: 780, type: "square", ms: 45, vol: 0.09, when: 0.035 });
+    }
+
+    // Soft drop: low, soft blip.
+    function sfxSoft() {
+      if (!audioCtx) return;
+      logSfx("soft", [300]);
+      tone({ freq: 300, type: "triangle", ms: 45, vol: 0.12 });
+    }
+
+    // Hard drop: low thud with a fast pitch slide.
+    function sfxHard() {
+      if (!audioCtx) return;
+      logSfx("hard", [180, 50]);
+      tone({ freq: 180, end: 50, type: "sine", ms: 120, vol: 0.5 });
+    }
+
+    // Lock: short mid tick (skipped when a hard drop thuds instead).
+    function sfxLock() {
+      if (!audioCtx) return;
+      logSfx("lock", [1000]);
+      tone({ freq: 1000, type: "square", ms: 20, vol: 0.09 });
+    }
+
     // ---- Input (keyboard) ----
 
     let paused = false;
@@ -676,6 +765,7 @@
     function movePiece(dx) {
       if (!collides(piece.matrix, piece.x + dx, piece.y)) {
         piece.x += dx;
+        sfxMove();
         render();
       }
     }
@@ -684,6 +774,7 @@
     function softDrop() {
       if (!collides(piece.matrix, piece.x, piece.y + 1)) {
         piece.y++;
+        sfxSoft();
       }
       render();
     }
@@ -695,7 +786,8 @@
         piece.y++;
       }
       shake(SHAKE_HARD);
-      lockPiece();
+      sfxHard();
+      lockPiece(true);
       render();
     }
 
@@ -710,6 +802,7 @@
     // the page itself doesn't scroll. R restarts at any time; everything
     // except R and P is ignored while paused or after game over.
     window.addEventListener("keydown", (e) => {
+      ensureAudio();   // first keydown also unlocks Web Audio
       if (e.key === "r" || e.key === "R") {
         restart();
         return;
@@ -761,6 +854,9 @@
       get lines() { return lines; },
       get interval() { return dropInterval; },
       get next() { return { name: nextPiece.name, matrix: nextPiece.matrix }; },
+      get audio() { return { ctx: !!audioCtx, state: audioCtx ? audioCtx.state : null, master: !!masterGain }; },
+      get audioNodes() { return { ctx: audioCtx, master: masterGain }; },
+      get sfxLog() { return sfxLog.slice(); },
       force(name, x, y, matrix) {
         piece = { name, matrix: matrix || SHAPES[name], x, y };
         render();

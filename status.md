@@ -46,12 +46,13 @@
 - [x] step 17: lock feedback — startLockPulse() records locked cells + color on the non-flash lock path; white overlay on those cells fades over ~120ms (PULSE_MS) via pause-aware 30ms countdown; R/restart cancels; agent-verified (hard-drop pulse 4 cells, gravity-tick pulse caught mid-fade, fade to null, pause-hold with frozen left value) + approved by user review 2026-12-06
 - [x] step 18: screen shake — translate transform on #boardwrap (board + fx move together, HUD still) updated in the fx rAF loop with 0.82/frame decay; triggers: hard drop (SHAKE_HARD 3px) and clears (SHAKE_CLEAR_BASE 3px + SHAKE_CLEAR_PER 2px per line); decays even while paused so the board never freezes off-grid; agent-verified (peaks 3.0/4.1/5.7 for hard/1-line/2-line, ordering, transform cleanup) + approved by user review 2026-12-06
 - [x] step 19: juice end-to-end verification — user played a full game with all juice active and approved the feel; passed 2026-12-06. PHASE 3 (juice) COMPLETE.
+- [x] step 20: SFX core — Web Audio synth (no files): lazy AudioContext + master GainNode (0.5) created/resumed on first keydown (silent no-ops before it); move blip 660Hz square, rotate two-note chirp 520→780, soft-drop 300Hz triangle, hard-drop 180→50Hz sine thud, gravity-lock 1000Hz tick (skipSfx flag on hard drop so the thud replaces the tick); sfx play only on successful actions; __tetris.audio/.audioNodes/.sfxLog debug getters; agent-verified (silent pre-keypress gravity lock, state=running after first key, distinct log signatures per action, analyser peaks 0.038/0.233 matching designed gains, no console errors) + approved by user review 2026-12-06
 
 ## In progress
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- Phase 3 (juice) complete and user-verified (steps 15-19). Phase 4 (sound) is broken down in "Next up" below; next work: step 20 — SFX core.
+- In progress: step 21 — event SFX (line-clear chime that rises with lines cleared, level-up fanfare, game-over sting). Next after: agent-verify the check, then present for user review.
 
 ## Next up
 
