@@ -30,7 +30,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- Nothing yet. Next unchecked step: step 4 — keyboard controls.
+- Step 5 not started. Next: add piece locking on landing (write matrix into board grid, spawn next piece) + stacked-piece rendering; check: drop several pieces in the same columns — they stack with no overlap.
 
 ## Next up
 
@@ -40,8 +40,7 @@
 - [x] step 1: game page scaffold — `index.html` created: 10×20 canvas board (300×600, 30px cells), black background, faint cell grid, styled border; verified in browser, no console errors
 - [x] step 2: gravity + first tetromino — board model (occupied-cell grid), collision check, 500ms game tick, I-piece spawns at top and falls to the floor; verified by pixel-scanning the piece's column at spawn / mid-fall / floor, no console errors
 - [x] step 3: all 7 tetrominoes — full set (I, O, T, S, Z, J, L) with random spawn + centered x, CW rotation with basic wall kicks (try 0/-1/+1); temporary click-to-rotate trigger until keyboard arrives; verified: random variety across 6 reloads, rotation correct, right-wall I rotates, true kick case (vertical T at x=8 → x=7), no console errors
-- [ ] step 4: keyboard controls — ← → move, ↑ rotate, ↓ soft drop, Space hard drop, P pause
-  check: open page and press each key — piece responds instantly; Space slams it to the bottom; P freezes/resumes gravity
+- [x] step 4: keyboard controls — keydown handler (← → move with wall clamp, ↑ rotate, ↓ soft drop = 1 row, Space hard drop to floor, P pause with PAUSED overlay); pause freezes gravity AND input; temporary click-to-rotate removed; verified via dispatched keydowns in-browser (exact one-row soft drop, hard drop → y=18, wall clamp at x=0, frozen y over 1.5s paused, resumed after), no console errors; real-key manual pass left open in the app browser tab
 - [ ] step 5: collision + locking + stacking — pieces lock on landing and stack without overlapping
   check: drop several pieces in the same columns — they stack on top of each other with no overlap
 - [ ] step 6: line clears — a full row disappears and everything above shifts down

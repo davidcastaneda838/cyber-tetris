@@ -115,6 +115,7 @@
     // One gravity tick: the piece falls one row when nothing blocks it.
     // Nothing else happens yet — locking onto the stack arrives in step 5.
     function tick() {
+      if (paused) return;
       if (!collides(piece.matrix, piece.x, piece.y + 1)) {
         piece.y++;
       }
@@ -159,12 +160,70 @@
     function render() {
       drawBoard();
       drawPiece();
+      if (paused) {
+        ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
+        ctx.fillRect(0, 0, canvas.width, canvas.height);
+        ctx.fillStyle = "#ccc";
+        ctx.font = "bold 32px sans-serif";
+        ctx.textAlign = "center";
+        ctx.textBaseline = "middle";
+        ctx.fillText("PAUSED", canvas.width / 2, canvas.height / 2);
+      }
     }
 
-    // TEMPORARY (until keyboard controls in step 4): click the board
-    // to rotate the piece.
-    canvas.addEventListener("click", () => {
-      if (rotatePiece()) render();
+    // ---- Input (keyboard) ----
+
+    let paused = false;
+
+    // Move the piece one cell horizontally if it fits.
+    function movePiece(dx) {
+      if (!collides(piece.matrix, piece.x + dx, piece.y)) {
+        piece.x += dx;
+        render();
+      }
+    }
+
+    // Soft drop: fall one row (the same step gravity takes).
+    function softDrop() {
+      if (!collides(piece.matrix, piece.x, piece.y + 1)) {
+        piece.y++;
+      }
+      render();
+    }
+
+    // Hard drop: slam the piece straight down as far as it can go.
+    // Locking on landing arrives in step 5 — for now it just rests there.
+    function hardDrop() {
+      while (!collides(piece.matrix, piece.x, piece.y + 1)) {
+        piece.y++;
+      }
+      render();
+    }
+
+    // Toggle pause: while paused, gravity and input freeze.
+    function togglePause() {
+      paused = !paused;
+      render();
+    }
+
+    // Keyboard controls. Held keys auto-repeat via the browser, which is
+    // good enough for the MVP. Arrow keys and Space preventDefault() so
+    // the page itself doesn't scroll.
+    window.addEventListener("keydown", (e) => {
+      if (e.key === "p" || e.key === "P") {
+        togglePause();
+        return;
+      }
+      if (paused) return;
+      switch (e.key) {
+        case "ArrowLeft": movePiece(-1); break;
+        case "ArrowRight": movePiece(1); break;
+        case "ArrowUp": rotatePiece(); break;
+        case "ArrowDown": softDrop(); break;
+        case " ": hardDrop(); break;
+        default: return;
+      }
+      e.preventDefault();
     });
 
     // Game loop: gravity ticks every 500 ms.
@@ -176,6 +235,7 @@
     // piece without touching game logic. Harmless during play.
     window.__tetris = {
       get piece() { return piece; },
+      get paused() { return paused; },
       force(name, x, y, matrix) {
         piece = { name, matrix: matrix || SHAPES[name], x, y };
         render();
