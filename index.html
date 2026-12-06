@@ -1,0 +1,66 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0">
+  <title>Cyber Tetris</title>
+  <style>
+    /* Temporary styling — the cyberpunk theme arrives in a later phase. */
+    body {
+      margin: 0;
+      min-height: 100vh;
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      gap: 12px;
+      background: #111;
+      color: #ccc;
+      font-family: sans-serif;
+    }
+    #board {
+      border: 2px solid #555;
+      background: #000;
+    }
+  </style>
+</head>
+<body>
+  <h1>Cyber Tetris</h1>
+  <canvas id="board" width="300" height="600"></canvas>
+  <script>
+    "use strict";
+
+    // Classic Tetris board: 10 columns wide, 20 rows tall, 30px cells.
+    const COLS = 10;
+    const ROWS = 20;
+    const CELL = 30;
+
+    const canvas = document.getElementById("board");
+    const ctx = canvas.getContext("2d");
+
+    // Draw the empty board: dark background with a faint cell grid.
+    function drawBoard() {
+      ctx.fillStyle = "#000";
+      ctx.fillRect(0, 0, canvas.width, canvas.height);
+
+      ctx.strokeStyle = "#222";
+      ctx.lineWidth = 1;
+
+      for (let col = 0; col <= COLS; col++) {
+        ctx.beginPath();
+        ctx.moveTo(col * CELL, 0);
+        ctx.lineTo(col * CELL, ROWS * CELL);
+        ctx.stroke();
+      }
+      for (let row = 0; row <= ROWS; row++) {
+        ctx.beginPath();
+        ctx.moveTo(0, row * CELL);
+        ctx.lineTo(COLS * CELL, row * CELL);
+        ctx.stroke();
+      }
+    }
+
+    drawBoard();
+  </script>
+</body>
+</html>

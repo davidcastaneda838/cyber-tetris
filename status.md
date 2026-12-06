@@ -5,9 +5,7 @@
 
 ## How to run / verify
 
-<!-- Record commands here as soon as they exist: build, run, test, deploy. -->
-
-- No commands yet. From step 1: open `index.html` in a browser.
+- Run: open `F:\Projects\cyber-tetris\index.html` in any modern browser (no build step, no server needed).
 
 ## Conventions & decisions
 
@@ -32,15 +30,14 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- Nothing yet.
+- Nothing yet. Next unchecked step: step 2 — gravity + first tetromino.
 
 ## Next up
 
 <!-- The next ~10 bite-size steps as checkboxes. One step = few files + one commit. -->
 <!-- EVERY step needs a `check:` line — the runnable command or exact manual action that proves it done. -->
 
-- [ ] step 1: game page scaffold — `index.html` with a 10×20 canvas board, dark empty grid, styled border
-  check: open `F:\Projects\cyber-tetris\index.html` in a browser — an empty dark board with a visible border renders, no console errors
+- [x] step 1: game page scaffold — `index.html` created: 10×20 canvas board (300×600, 30px cells), black background, faint cell grid, styled border; verified in browser, no console errors
 - [ ] step 2: gravity + first tetromino — one piece spawns at top and falls one row per tick, stops at the floor
   check: open page — a piece falls row by row to the bottom and stays there
 - [ ] step 3: all 7 tetrominoes — random spawn from the full set (I, O, T, S, Z, J, L), rotation works
