@@ -30,7 +30,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- Step 6 not started. Next: detect full rows on lock, clear them, shift rows above down; check: fill one row completely — it vanishes and the rows above move down by one.
+- Step 7 not started. Next: score/level/speed-up + next-piece preview (HUD, gravity accelerates per level, preview panel); check: clear lines — score increases; over successive level-ups the fall speed is visibly faster; the preview panel always shows the next piece.
 
 ## Next up
 
@@ -43,7 +43,7 @@
 - [x] step 4: keyboard controls — keydown handler (← → move with wall clamp, ↑ rotate, ↓ soft drop = 1 row, Space hard drop to floor, P pause with PAUSED overlay); pause freezes gravity AND input; temporary click-to-rotate removed; verified via dispatched keydowns in-browser (exact one-row soft drop, hard drop → y=18, wall clamp at x=0, frozen y over 1.5s paused, resumed after), no console errors; real-key manual pass left open in the app browser tab
 - [x] step 5: collision + locking + stacking — lockPiece() writes the matrix into the board grid and spawns the next piece; locks on gravity tick when descent is blocked AND immediately on hard drop; drawStack() renders locked cells (dimmer gray); verified: T hard-dropped at cols 4-6 → exact cells rows 18-19, O hard-dropped same columns rests at rows 16-17 (8 unique filled cells, no overlap/overwrite), I forced at floor locked by tick alone; no console errors
   check: drop several pieces in the same columns — they stack on top of each other with no overlap
-- [ ] step 6: line clears — a full row disappears and everything above shifts down
+- [x] step 6: line clears — clearLines() keeps non-full rows in order, pads empty rows on top (handles multi-row clears); runs on every lock; verified: single clear (I fills row-19 gap cols 3-6 → row vanishes, marker row 17 → 18 exactly "1110000111"), double clear (O completes rows 18+19 → both vanish, board empty); no console errors
   check: fill one row completely — it vanishes and the rows above move down by one
 - [ ] step 7: score, level, speed-up + next-piece preview — HUD shows score/level; gravity accelerates per level; next piece is previewed
   check: clear lines — score increases; over successive level-ups the fall speed is visibly faster; the preview panel always shows the next piece
