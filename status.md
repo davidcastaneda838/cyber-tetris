@@ -1,0 +1,69 @@
+# Cyber Tetris — Status
+
+> Single-file HTML Tetris with a cyberpunk neon theme.
+> Repo: https://github.com/davidcastaneda838/cyber-tetris · Created: 2026-12-06 · Stack: HTML + CSS + JavaScript (single file, no build tools)
+
+## How to run / verify
+
+<!-- Record commands here as soon as they exist: build, run, test, deploy. -->
+
+- No commands yet. From step 1: open `index.html` in a browser.
+
+## Conventions & decisions
+
+<!-- Stack, folder structure, naming rules, and WHY each decision was made. -->
+<!-- New sessions must follow these, not re-litigate them. -->
+
+- Stack: HTML + CSS + JavaScript in ONE file (`index.html`) — no build tools, no dependencies; opens directly in any browser. WHY: keeps the game maximally portable and the project beginner-friendly.
+- Rendering: HTML5 `<canvas>`. WHY: fast, well-suited to a tile grid, and gives full pixel control for the later neon/glow theme.
+- Board: 10 × 20 cells. WHY: the classic Tetris standard.
+- Controls (keyboard only for MVP): ← → move, ↑ rotate, ↓ soft drop, Space hard drop, P pause. Touch controls are parked in the backlog.
+- Workflow discipline: this project follows the `idea-to-ship` workflow — MVP (plain styling, playable core) FIRST, cyberpunk theme and polish AFTER the core is done. Scope goes into the backlog, never into the current step.
+- Git: one commit per step, messages formatted `step N: description`
+- Progress is tracked only in this file; every completed step gets checked off below
+
+## Done
+
+<!-- Format: - [x] step 1: <what> — <one-line note of what was actually done> -->
+
+- [x] step 0: project scaffold — README, status.md, AGENTS.md, .gitignore, git init, GitHub repo created
+
+## In progress
+
+<!-- Exactly where the current/last session stopped, and what to do next. -->
+
+- Nothing yet.
+
+## Next up
+
+<!-- The next ~10 bite-size steps as checkboxes. One step = few files + one commit. -->
+<!-- EVERY step needs a `check:` line — the runnable command or exact manual action that proves it done. -->
+
+- [ ] step 1: game page scaffold — `index.html` with a 10×20 canvas board, dark empty grid, styled border
+  check: open `F:\Projects\cyber-tetris\index.html` in a browser — an empty dark board with a visible border renders, no console errors
+- [ ] step 2: gravity + first tetromino — one piece spawns at top and falls one row per tick, stops at the floor
+  check: open page — a piece falls row by row to the bottom and stays there
+- [ ] step 3: all 7 tetrominoes — random spawn from the full set (I, O, T, S, Z, J, L), rotation works
+  check: reload the page several times — different pieces appear; rotation changes the piece's orientation (even at walls where possible)
+- [ ] step 4: keyboard controls — ← → move, ↑ rotate, ↓ soft drop, Space hard drop, P pause
+  check: open page and press each key — piece responds instantly; Space slams it to the bottom; P freezes/resumes gravity
+- [ ] step 5: collision + locking + stacking — pieces lock on landing and stack without overlapping
+  check: drop several pieces in the same columns — they stack on top of each other with no overlap
+- [ ] step 6: line clears — a full row disappears and everything above shifts down
+  check: fill one row completely — it vanishes and the rows above move down by one
+- [ ] step 7: score, level, speed-up + next-piece preview — HUD shows score/level; gravity accelerates per level; next piece is previewed
+  check: clear lines — score increases; over successive level-ups the fall speed is visibly faster; the preview panel always shows the next piece
+- [ ] step 8: game over + restart — reaching the top ends the game; a restart control resets everything
+  check: stack pieces to the top — a game-over state appears; restart clears the board and starts a fresh game
+- [ ] step 9: MVP end-to-end verification — full manual playthrough of the finished core (plain styling)
+  check: play one full game start → game over: movement, rotation, drops, line clears, score/level, game over, and restart all work without errors
+
+## Backlog
+
+<!-- Coarse phases. Do NOT fully detail these; only break down the next phase when "Next up" empties. -->
+
+- Phase 2: Cyberpunk theme — neon palette, glow effects, grid backdrop, scanlines, styled HUD
+- Phase 3: Juice — line-clear flash/particles, screen shake, lock/landing animations
+- Phase 4: Sound — Web Audio chiptune SFX + music (moves on pause, volume control)
+- Phase 5: Ship — high-score persistence (localStorage), final polish pass, changelog
+- Parking lot (ideas, not committed): touch/on-screen controls for phones, ghost piece, hold piece, T-spin bonuses
