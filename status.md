@@ -45,15 +45,14 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- Phase 2 (theme) complete and user-verified (steps 10-14). Phase 3 (juice) is broken down in "Next up" below; next work: step 15 — line-clear flash.
+- Step 16 IN PROGRESS: line-clear particles. Plan: transparent fx canvas overlaid exactly on the board (pointer-events none); at finishClear, capture each doomed cell's color BEFORE clearLines and spawn 2-3 glowing particles per cell (pre-rendered radial-glow sprites shared with the backdrop's bgDot), physics: upward velocity + gravity + fade over ~0.5-0.8s; own rAF loop, pause clears the overlay, particles play out over game over. Next: agent-verify (spawn count, visible pixels, full fade, frame budget), then present for review.
 
 ## Next up
 
 <!-- The next ~10 bite-size steps as checkboxes. One step = few files + one commit. -->
 <!-- EVERY step needs a `check:` line — the runnable command or exact manual action that proves it done. -->
 
-- [ ] step 15: line-clear flash — cleared rows flash bright white before vanishing (brief hold, then clear); gravity pauses during the flash so timing stays fair
-  check: clearing a row shows a bright flash on the full row(s) first, then they vanish and the stack shifts; no console errors
+- [x] step 15: line-clear flash — locks that complete rows enter a 150ms flash state (FLASH_MS/FLASH_STEP constants, pause-aware flashStep countdown via setInterval): piece goes null, gravity + input hold, full rows burn out white (alpha 0.75→0.25) then clearLines() + scoring + next piece run in finishClear(); flash overlay drawn before pause dimming so a frozen flash stays visible; R cancels cleanly; agent-verified (flash engage/release, exact marker shift III0000III, +100 scoring, pause-hold through the window, plain locks unaffected) + approved by user review 2026-12-06
 - [ ] step 16: line-clear particles — burst of glowing particles (in the cleared cells' colors) flying out of cleared rows, fading out
   check: clearing a row sprays particles that fade; frame budget unaffected; no console errors
 - [ ] step 17: lock feedback — the piece flashes/pulses briefly when it locks into the stack

@@ -244,6 +244,15 @@
     }
     let dropInterval = intervalFor(level);
 
+    // Line-clear flash: full rows light up white for FLASH_MS before they
+    // clear. While flashing, the board has no falling piece (piece = null)
+    // and gravity/input hold; the countdown is pause-aware.
+    const FLASH_MS = 150;
+    const FLASH_STEP = 30;
+    let flashRows = null;
+    let flashLeft = 0;
+    let flashTimer = null;
+
     // Spawn a random piece, horizontally centered.
     function spawnPiece() {
       const names = Object.keys(SHAPES);
@@ -301,8 +310,8 @@
     }
 
     // Write the current piece into the board grid (storing the piece name
-    // so locked cells remember their color), clear any full rows, score
-    // the clear, then pull the next piece from the queue.
+    // so locked cells remember their color). If the lock completes rows,
+    // flash them before clearing; otherwise pull the next piece now.
     // (A spawn that lands on a full stack ends the game — handled in step 8.)
     function lockPiece() {
       const { name, matrix, x, y } = piece;
@@ -311,26 +320,58 @@
           if (matrix[r][c]) board[y + r][x + c] = name;
         }
       }
-      const cleared = clearLines();
-      if (cleared) {
-        score += LINE_POINTS[cleared] * level;
-        lines += cleared;
-        level = 1 + Math.floor(lines / 10);
-        dropInterval = intervalFor(level);
-        updateHud();
+      const full = [];
+      for (let r = 0; r < ROWS; r++) {
+        if (board[r].every(c => c)) full.push(r);
       }
+      if (full.length) {
+        flashRows = full;
+        flashLeft = FLASH_MS;
+        piece = null;
+        flashTimer = setInterval(flashStep, FLASH_STEP);
+        render();
+      } else {
+        piece = nextPiece;
+        nextPiece = spawnPiece();
+        drawNext();
+        if (collides(piece.matrix, piece.x, piece.y)) gameOver = true;
+      }
+    }
+
+    // Flash countdown tick; holds while paused.
+    function flashStep() {
+      if (paused) return;
+      flashLeft -= FLASH_STEP;
+      if (flashLeft <= 0) finishClear();
+      else render();
+    }
+
+    // End of flash: clear the rows, score, and deal the next piece.
+    function finishClear() {
+      clearInterval(flashTimer);
+      flashTimer = null;
+      flashRows = null;
+      const cleared = clearLines();
+      score += LINE_POINTS[cleared] * level;
+      lines += cleared;
+      level = 1 + Math.floor(lines / 10);
+      dropInterval = intervalFor(level);
+      updateHud();
       piece = nextPiece;
       nextPiece = spawnPiece();
       drawNext();
-      // If the fresh piece already overlaps the stack, the board is full:
-      // game over.
-      if (collides(piece.matrix, piece.x, piece.y)) {
-        gameOver = true;
-      }
+      if (collides(piece.matrix, piece.x, piece.y)) gameOver = true;
+      render();
     }
 
     // Restart: wipe the board and every counter, then deal fresh pieces.
     function restart() {
+      if (flashTimer) {
+        clearInterval(flashTimer);
+        flashTimer = null;
+      }
+      flashRows = null;
+      flashLeft = 0;
       for (const row of board) row.fill(0);
       score = 0;
       lines = 0;
@@ -362,9 +403,10 @@
     }
 
     // One gravity tick: the piece falls one row when nothing blocks it.
-    // When it can no longer descend, it locks onto the stack.
+    // When it can no longer descend, it locks onto the stack. No-ops
+    // while paused, after game over, or during a line-clear flash.
     function tick() {
-      if (paused || gameOver) return;
+      if (paused || gameOver || !piece) return;
       if (!collides(piece.matrix, piece.x, piece.y + 1)) {
         piece.y++;
       } else {
@@ -473,8 +515,10 @@
     }
 
     // Draw the falling piece in its own color (1px inset so the grid
-    // lines stay visible around blocks).
+    // lines stay visible around blocks). No piece exists during a
+    // line-clear flash.
     function drawPiece() {
+      if (!piece) return;
       const { matrix, x, y } = piece;
       for (let r = 0; r < matrix.length; r++) {
         for (let c = 0; c < matrix[r].length; c++) {
@@ -544,6 +588,14 @@
       drawBoard();
       drawStack();
       drawPiece();
+      if (flashRows) {
+        // Bright white burn-out over the rows about to clear (drawn
+        // before the pause dimming, so a frozen flash stays visible)
+        ctx.fillStyle = "rgba(255, 255, 255, " + (0.25 + 0.5 * (flashLeft / FLASH_MS)).toFixed(3) + ")";
+        for (const r of flashRows) {
+          ctx.fillRect(0, r * CELL, canvas.width, CELL);
+        }
+      }
       if (paused) {
         ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
@@ -606,7 +658,7 @@
         if (!gameOver) togglePause();
         return;
       }
-      if (paused || gameOver) return;
+      if (paused || gameOver || !piece) return;
       switch (e.key) {
         case "ArrowLeft": movePiece(-1); break;
         case "ArrowRight": movePiece(1); break;
@@ -641,6 +693,7 @@
       get board() { return board; },
       get paused() { return paused; },
       get gameOver() { return gameOver; },
+      get flash() { return flashRows ? { rows: flashRows, left: flashLeft } : null; },
       get colors() { return COLORS; },
       get score() { return score; },
       get level() { return level; },
