@@ -71,6 +71,13 @@
       border: 1px solid rgba(0, 229, 255, 0.4);
       margin-top: 2px;
     }
+    /* Volume slider — neon cyan thumb/track */
+    #vol {
+      width: 100%;
+      height: 14px;
+      accent-color: #00e5ff;
+      cursor: pointer;
+    }
     /* CRT scanlines over the backdrop only — the game itself stays crisp */
     #scanlines {
       position: fixed;
@@ -122,6 +129,7 @@
       <div class="stat"><span class="label">LEVEL</span><span class="value" id="level">1</span></div>
       <div class="stat"><span class="label">LINES</span><span class="value" id="lines">0</span></div>
       <div class="stat"><span class="label">NEXT</span><canvas id="next" width="120" height="120"></canvas></div>
+      <div class="stat"><span class="label">VOLUME</span><input type="range" id="vol" min="0" max="100" value="50"></div>
     </div>
   </div>
   <div id="scanlines"></div>
@@ -419,7 +427,11 @@
     }
 
     // Restart: wipe the board and every counter, then deal fresh pieces.
+    // Audio-wise: unpause the clock if we restarted from pause, and make
+    // sure the music runs again (fresh, after a game-over stop). The
+    // mute preference and slider position are untouched by design.
     function restart() {
+      const wasPaused = paused;
       if (flashTimer) {
         clearInterval(flashTimer);
         flashTimer = null;
@@ -443,6 +455,8 @@
       updateHud();
       drawNext();
       render();
+      if (wasPaused && audioCtx && audioCtx.state === "suspended") audioCtx.resume();
+      startMusic();
     }
 
     // Remove every full row: keep the incomplete rows in order, pad with
@@ -684,7 +698,26 @@
 
     let audioCtx = null;
     let masterGain = null;
-    const MASTER_VOLUME = 0.5;
+    const MASTER_VOLUME = 0.5;   // default level = slider at 50/100
+
+    const volSlider = document.getElementById("vol");
+    let muted = false;
+
+    // Current master level: the slider position, zeroed while muted.
+    function targetVolume() {
+      return muted ? 0 : volSlider.value / 100;
+    }
+
+    // Apply slider/mute to the master gain (tiny ramp avoids clicks).
+    function applyVolume() {
+      if (!audioCtx || !masterGain) return;
+      const t = audioCtx.currentTime;
+      masterGain.gain.cancelScheduledValues(t);
+      masterGain.gain.setTargetAtTime(targetVolume(), t, 0.01);
+    }
+
+    volSlider.addEventListener("input", applyVolume);
+    volSlider.addEventListener("change", () => volSlider.blur());   // give the arrow keys back to the game
 
     // Debug log of sounds that actually played (capped), for verification.
     const sfxLog = [];
@@ -695,7 +728,7 @@
         if (!AC) return;   // no Web Audio: game stays playable but silent
         audioCtx = new AC();
         masterGain = audioCtx.createGain();
-        masterGain.gain.value = MASTER_VOLUME;
+        masterGain.gain.value = targetVolume();   // honor slider/mute from the start
         masterGain.connect(audioCtx.destination);
       }
       if (audioCtx.state === "suspended") audioCtx.resume();
@@ -894,6 +927,25 @@
       musicTimer = setInterval(scheduleMusic, MUSIC_TICK);
     }
 
+    // Stop the music (game over): quit scheduling and fade out whatever
+    // is already queued, so the loop ends cleanly instead of abruptly.
+    // The bus refs are dropped; a later startMusic() builds fresh ones.
+    function stopMusic() {
+      if (musicTimer) {
+        clearInterval(musicTimer);
+        musicTimer = null;
+      }
+      if (musicGain) {
+        const t = audioCtx.currentTime;
+        musicGain.gain.cancelScheduledValues(t);
+        musicGain.gain.setValueAtTime(musicGain.gain.value, t);
+        musicGain.gain.linearRampToValueAtTime(0, t + 0.15);
+      }
+      musicGain = null;
+      synthGain = null;
+      drumsGain = null;
+    }
+
     // One noise burst (hats, rimshots, risers): shared white-noise buffer
     // through a filter + decay envelope. `attack` fades in first (risers
     // sweep up), `freqEnd` slides the filter (the sweep itself), `loop`
@@ -1076,10 +1128,12 @@
     let paused = false;
     let gameOver = false;
 
-    // Enter the game-over state: freeze input/gravity and play the sting.
+    // Enter the game-over state: freeze input/gravity, play the sting,
+    // and let the music fade out underneath it.
     function endGame() {
       gameOver = true;
       sfxGameOver();
+      stopMusic();
     }
 
     // Move the piece one cell horizontally if it fits.
@@ -1112,16 +1166,23 @@
       render();
     }
 
-    // Toggle pause: while paused, gravity and input freeze.
+    // Toggle pause: while paused, gravity and input freeze — and the
+    // audio context is suspended, so the music holds exactly where it
+    // is and resumes seamlessly from the same spot.
     function togglePause() {
       paused = !paused;
+      if (audioCtx) {
+        if (paused) audioCtx.suspend();
+        else audioCtx.resume();
+      }
       render();
     }
 
     // Keyboard controls. Held keys auto-repeat via the browser, which is
     // good enough for the MVP. Arrow keys and Space preventDefault() so
-    // the page itself doesn't scroll. R restarts at any time; everything
-    // except R and P is ignored while paused or after game over.
+    // the page itself doesn't scroll. R restarts and M mutes at any
+    // time; everything except R, P and M is ignored while paused or
+    // after game over.
     window.addEventListener("keydown", (e) => {
       ensureAudio();   // first keydown also unlocks Web Audio
       if (e.key === "r" || e.key === "R") {
@@ -1130,6 +1191,11 @@
       }
       if (e.key === "p" || e.key === "P") {
         if (!gameOver) togglePause();
+        return;
+      }
+      if (e.key === "m" || e.key === "M") {
+        muted = !muted;
+        applyVolume();
         return;
       }
       if (paused || gameOver || !piece) return;
@@ -1176,6 +1242,7 @@
       get interval() { return dropInterval; },
       get next() { return { name: nextPiece.name, matrix: nextPiece.matrix }; },
       get audio() { return { ctx: !!audioCtx, state: audioCtx ? audioCtx.state : null, master: !!masterGain }; },
+      get audioCtl() { return { muted, vol: +volSlider.value, ctxState: audioCtx ? audioCtx.state : null }; },
       get audioNodes() { return { ctx: audioCtx, master: masterGain }; },
       get sfxLog() { return sfxLog.slice(); },
       get music() { return { on: !!musicTimer, step: musicStep, loops: musicLoops, track: currentTrack, trackLoop, lookahead: musicLookahead, lastAt: musicLastAt, nextInMs: audioCtx && musicTimer ? Math.round((musicNextTime - audioCtx.currentTime) * 1000) : null }; },

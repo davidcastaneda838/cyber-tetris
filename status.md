@@ -16,6 +16,7 @@
 - Rendering: HTML5 `<canvas>`. WHY: fast, well-suited to a tile grid, and gives full pixel control for the neon/glow theme.
 - Board: 10 × 20 cells. WHY: the classic Tetris standard.
 - Controls (keyboard only for MVP): ← → move, ↑ rotate, ↓ soft drop, Space hard drop, P pause, R restart, M mute (step 23). Touch controls are parked in the backlog.
+- Piece randomizer (locked in after user reported a 7-I streak, 2026-12-06): 7-bag — all 7 piece names shuffled with Fisher-Yates, dealt one per spawn, refilled when empty, fresh bag on restart. WHY: pure random is fair (verified by a 300-piece empirical run) but allows long same-piece streaks ((1/7)^7 ≈ 1-in-600k) that feel bad; the 7-bag is the modern Tetris standard, caps any run at 2, and keeps the same long-run distribution.
 - Workflow discipline: this project follows the `idea-to-ship` workflow — playable core FIRST (done), theme SECOND (done), juice THIRD (done), sound + polish AFTER. Scope goes into the backlog, never into the current step.
 - Git: one commit per step, messages formatted `step N: description`; milestone git tags (v0.1-mvp, v0.2-theme, v0.3-juice)
 - Progress is tracked only in this file; a step gets checked off ONLY when it is built, agent-verified, AND approved by the user (review gate, AGENTS.md rule 3) — added 2026-12-06 after steps 4-6 were checked off without user review.
@@ -52,7 +53,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- In progress: step 23 — volume control + pause behavior (M mute toggle, on-screen volume slider, music holds while paused via ctx suspend, music stops on game over, mute preference survives restart). Next after: agent-verify the check, then present for user review.
+- In progress: step 24 — 7-bag randomizer (user reported a 7-I streak; investigation confirmed pure random is fair but streak-prone, so we adopt the standard 7-bag). Next after: agent-verify, then present for user review.
 
 ## Next up
 
@@ -63,9 +64,10 @@
   check: each action makes its own distinct short sound; no sound before the first keypress; no console errors
 - [x] step 21: event SFX — line-clear chime at flash start: ascending E-minor-pentatonic ladder, one extra higher note per cleared row (clear1 2 notes … clear4 5 notes + held G6 finale); lock tick skipped on the flash path so the chime owns it; level-up fanfare in finishClear only when level increases (C-major triad + held top note); game-over sting (3 falling notes + 220→55Hz slide) via new endGame() helper used by both game-over sites; agent-verified (clear1/clear2/clear4 distinct logged note sets, levelup only at the 10-line boundary, sting on forced top-out, restart clean after sting, no console errors) + approved by user review 2026-12-06
 - [x] step 22: music — original two-section UNDERGROUND TECHNO loop at 136 BPM in E minor, alternating automatically (A "peak time": 4-on-floor kick + sidechain pump, offbeat/16th hats, rimshots, 303-style resonant acid line, Em7 stabs, sub rumble; B "stripped": kick + rumble + detuned dark drone + sparse metallic perc, no melody) — A 2 loops → B 2 loops → back; section-final bar swaps melody for a rising filtered-noise riser into the switch; all scheduled on the audio clock with a 0.35s lookahead (100ms ticks, stall-skip recovery, deepened lookahead when tab hidden) → gapless, GC/level-up-proof; own musicGain→synth/drums buses under master; musicLog debug log (bulk-trimmed) + music/musicBuses getters; reworked twice from user feedback (chiptune → EDM → underground techno); agent-verified (no music pre-keypress, 40s+ onset grid maxErr 2.5e-15 with 5 wraps, 24-bar structural audit: kick 4/bar everywhere, all kinds in position, zero cross-track leakage, riser exactly at each section-final bar, acid complete 16/16 in non-riser A bars and absent elsewhere, duck min 0.41 in A / 1.0 in B, audible peak 0.18, SFX unaffected, music survives restart, no console errors) + approved by user review 2026-12-06
-- [ ] step 23: volume control + pause behavior — M toggles mute, on-screen volume slider, music stops/holds while paused and on game over while SFX stay silent too; state survives restart sensibly
-  check: M mutes/unmutes instantly; slider changes loudness; pause silences music; restart keeps the mute preference
-- [ ] step 24: sound end-to-end verification — user plays a full game with sound on and approves
+- [x] step 23: volume control + pause behavior — on-screen VOLUME slider in the HUD (0-100, neon cyan, drives masterGain live with de-click ramp; honored at audio unlock; blurs itself on change so arrow keys return to the game); M toggles mute instantly at any time incl. paused/game-over (master zeroed, slider position untouched); pause now suspends the audio context so the music holds mid-bar and resumes seamlessly from the same spot; game over stops the music scheduler and fades queued notes out 0.15s under the sting; restart un-suspends the clock if restarted from pause and restarts the music fresh while mute/slider survive by design; agent-verified (gain tracks slider 0.3/0.8 exactly, M → gain 0 + analyser-silent, pause suspended + step frozen → resume continues same position, top-out → music stopped + sting, mute survives restart with fresh silent scheduling, pause→R resume, slider blur + keys still move the piece, no console errors) + approved by user review 2026-12-06
+- [ ] step 24: 7-bag randomizer — replace pure-random spawn with the modern Tetris standard: all 7 pieces shuffled (Fisher-Yates) and dealt one per bag, refill when empty, fresh bag on restart; guarantees the same piece never appears more than twice in a row and every piece appears within any 12 draws (user hit 7 I's in a row with pure random — verified fair by 300-piece empirical test, but the streaks feel bad)
+  check: 300-piece empirical run shows each piece ~1/7 frequency and max same-piece run ≤ 2; every dealt bag is a permutation of all 7; clears/level-ups unaffected; no console errors
+- [ ] step 25: sound end-to-end verification — user plays a full game with sound on and approves
   check: user plays one full game with sound and approves the mix
 
 ## Backlog
