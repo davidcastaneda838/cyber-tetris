@@ -52,7 +52,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- In progress: step 21 — event SFX (line-clear chime that rises with lines cleared, level-up fanfare, game-over sting). Next after: agent-verify the check, then present for user review.
+- In progress: step 22 — music (original chiptune loop scheduled on the audio clock, gapless loops, survives level changes and GC). Next after: agent-verify the check, then present for user review.
 
 ## Next up
 
@@ -61,8 +61,7 @@
 
 - [ ] step 20: SFX core — tiny Web Audio synth (no audio files): blips for move / rotate / soft drop, thud for hard drop, tick for lock; AudioContext created lazily and resumed on the first keydown (autoplay policy); master gain node for later volume control
   check: each action makes its own distinct short sound; no sound before the first keypress; no console errors
-- [ ] step 21: event SFX — line-clear chime that rises with lines cleared (double/triple/tetris sound bigger), level-up fanfare, game-over sting
-  check: clearing 1 vs 2+ lines sounds different; level-up and game over have their own stingers; no console errors
+- [x] step 21: event SFX — line-clear chime at flash start: ascending E-minor-pentatonic ladder, one extra higher note per cleared row (clear1 2 notes … clear4 5 notes + held G6 finale); lock tick skipped on the flash path so the chime owns it; level-up fanfare in finishClear only when level increases (C-major triad + held top note); game-over sting (3 falling notes + 220→55Hz slide) via new endGame() helper used by both game-over sites; agent-verified (clear1/clear2/clear4 distinct logged note sets, levelup only at the 10-line boundary, sting on forced top-out, restart clean after sting, no console errors) + approved by user review 2026-12-06
 - [ ] step 22: music — simple chiptune loop (original arpeggio/bass line, no copyrighted melody) scheduled via the audio clock so it loops without gaps; keeps playing across level changes
   check: music loops seamlessly during play; does not stutter on garbage collection or level-ups
 - [ ] step 23: volume control + pause behavior — M toggles mute, on-screen volume slider, music stops/holds while paused and on game over while SFX stay silent too; state survives restart sensibly

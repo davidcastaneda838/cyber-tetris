@@ -349,11 +349,11 @@
 
     // Write the current piece into the board grid (storing the piece name
     // so locked cells remember their color). If the lock completes rows,
-    // flash them before clearing; otherwise pull the next piece now.
+    // flash them (with the rising clear chime) before clearing; otherwise
+    // tick + pulse and pull the next piece now. skipSfx: hard drop plays
+    // its own thud instead of the lock tick.
     // (A spawn that lands on a full stack ends the game — handled in step 8.)
-    // skipSfx: hard drop plays its own thud instead of the lock tick.
     function lockPiece(skipSfx) {
-      if (!skipSfx) sfxLock();
       const { name, matrix, x, y } = piece;
       for (let r = 0; r < matrix.length; r++) {
         for (let c = 0; c < matrix[r].length; c++) {
@@ -369,8 +369,10 @@
         flashLeft = FLASH_MS;
         piece = null;
         flashTimer = setInterval(flashStep, FLASH_STEP);
+        sfxClear(full.length);
         render();
       } else {
+        if (!skipSfx) sfxLock();
         const cells = [];
         for (let r = 0; r < matrix.length; r++) {
           for (let c = 0; c < matrix[r].length; c++) {
@@ -381,7 +383,7 @@
         piece = nextPiece;
         nextPiece = spawnPiece();
         drawNext();
-        if (collides(piece.matrix, piece.x, piece.y)) gameOver = true;
+        if (collides(piece.matrix, piece.x, piece.y)) endGame();
       }
     }
 
@@ -404,13 +406,15 @@
       shake(SHAKE_CLEAR_BASE + SHAKE_CLEAR_PER * cleared);
       score += LINE_POINTS[cleared] * level;
       lines += cleared;
+      const oldLevel = level;
       level = 1 + Math.floor(lines / 10);
       dropInterval = intervalFor(level);
+      if (level > oldLevel) sfxLevelUp();
       updateHud();
       piece = nextPiece;
       nextPiece = spawnPiece();
       drawNext();
-      if (collides(piece.matrix, piece.x, piece.y)) gameOver = true;
+      if (collides(piece.matrix, piece.x, piece.y)) endGame();
       render();
     }
 
@@ -749,17 +753,61 @@
       tone({ freq: 180, end: 50, type: "sine", ms: 120, vol: 0.5 });
     }
 
-    // Lock: short mid tick (skipped when a hard drop thuds instead).
+    // Lock: short mid tick (skipped when a hard drop thuds instead, and
+    // on the flash path, where the clear chime is the feedback).
     function sfxLock() {
       if (!audioCtx) return;
       logSfx("lock", [1000]);
       tone({ freq: 1000, type: "square", ms: 20, vol: 0.09 });
     }
 
+    // Line clear: ascending chime over an E-minor-pentatonic ladder —
+    // each extra cleared row adds one higher note, so a bigger clear
+    // sounds bigger. A four-line Tetris ends on a held top note.
+    const CLEAR_LADDER = [660, 784, 880, 988, 1175, 1318]; // E5 G5 A5 B5 D6 E6
+    function sfxClear(count) {
+      if (!audioCtx) return;
+      const notes = CLEAR_LADDER.slice(0, count + 1);
+      logSfx("clear" + count, notes);
+      notes.forEach((f, i) => {
+        tone({ freq: f, type: "square", ms: 70, vol: 0.11, when: i * 0.06 });
+      });
+      if (count >= 4) {
+        tone({ freq: 1568, type: "square", ms: 280, vol: 0.12, when: notes.length * 0.06 + 0.02 });
+      }
+    }
+
+    // Level up: bright major-triad fanfare with a held top note — slower
+    // and happier than the clear chime on purpose.
+    function sfxLevelUp() {
+      if (!audioCtx) return;
+      logSfx("levelup", [523, 659, 784, 1046]);
+      tone({ freq: 523, type: "square", ms: 110, vol: 0.12 });
+      tone({ freq: 659, type: "square", ms: 110, vol: 0.12, when: 0.11 });
+      tone({ freq: 784, type: "square", ms: 110, vol: 0.12, when: 0.22 });
+      tone({ freq: 1046, type: "square", ms: 300, vol: 0.13, when: 0.33 });
+    }
+
+    // Game over: three falling notes sinking into a long low slide.
+    function sfxGameOver() {
+      if (!audioCtx) return;
+      logSfx("gameover", [660, 587, 523, 110]);
+      tone({ freq: 660, type: "square", ms: 160, vol: 0.12 });
+      tone({ freq: 587, type: "square", ms: 160, vol: 0.12, when: 0.17 });
+      tone({ freq: 523, type: "square", ms: 160, vol: 0.12, when: 0.34 });
+      tone({ freq: 220, end: 55, type: "sine", ms: 500, vol: 0.3, when: 0.55 });
+    }
+
     // ---- Input (keyboard) ----
 
     let paused = false;
     let gameOver = false;
+
+    // Enter the game-over state: freeze input/gravity and play the sting.
+    function endGame() {
+      gameOver = true;
+      sfxGameOver();
+    }
 
     // Move the piece one cell horizontally if it fits.
     function movePiece(dx) {
