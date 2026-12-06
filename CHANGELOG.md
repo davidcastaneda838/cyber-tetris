@@ -4,7 +4,7 @@ All notable changes to Cyber Tetris. Dates are development-session dates —
 the whole game was built in one day, one bite-size step at a time
 (see [`status.md`](status.md) for the full step log).
 
-## [Unreleased]
+## [v0.5-ship] — 2026-12-06
 
 ### Added
 
@@ -15,11 +15,8 @@ the whole game was built in one day, one bite-size step at a time
   callout when the stored best was beaten
 - step 28: Ship documentation — this changelog and a README that matches the
   finished game
-
-## [v0.5-ship] — 2026-12-06
-
-Planned release step (final playthrough + tag); carries the unreleased items
-above into the tagged build.
+- step 29: Ship end-to-end verification — final user playthrough, including
+  confirmation that the high score survives a real browser reload
 
 ## [v0.4-sound] — 2026-12-06
 
