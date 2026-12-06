@@ -16,7 +16,17 @@
       gap: 12px;
       background: radial-gradient(ellipse at 50% 32%, #232c4a 0%, #131a2e 45%, #0a0d18 100%);
       color: #ccc;
-      font-family: sans-serif;
+      font-family: Consolas, "Courier New", monospace;
+    }
+    h1 {
+      margin: 0;
+      font-size: 26px;
+      letter-spacing: 8px;
+      text-transform: uppercase;
+      color: #e8f6ff;
+      text-shadow:
+        0 0 8px rgba(0, 229, 255, 0.9),
+        0 0 28px rgba(0, 229, 255, 0.45);
     }
     #board {
       border: 2px solid #00e5ff;
@@ -48,18 +58,20 @@
     }
     #hud .label {
       font-size: 10px;
-      letter-spacing: 2px;
+      letter-spacing: 3px;
       color: rgba(0, 229, 255, 0.8);
+      text-shadow: 0 0 6px rgba(0, 229, 255, 0.5);
     }
     #hud .value {
       font-size: 22px;
       color: #e8f6ff;
+      text-shadow: 0 0 8px rgba(0, 229, 255, 0.35);
     }
     #next {
       border: 1px solid rgba(0, 229, 255, 0.4);
       margin-top: 2px;
     }
-    /* CRT scanlines over everything, purely cosmetic */
+    /* CRT scanlines over the backdrop only — the game itself stays crisp */
     #scanlines {
       position: fixed;
       inset: 0;
@@ -69,9 +81,9 @@
         rgba(0, 0, 0, 0.38) 0 1px,
         transparent 1px 3px
       );
-      z-index: 10;
+      z-index: 1;
     }
-    /* Animated circuit backdrop sits behind the game */
+    /* Animated circuit backdrop sits behind everything */
     #bg {
       position: fixed;
       top: 0;
@@ -82,7 +94,7 @@
     }
     h1, #game {
       position: relative;
-      z-index: 1;
+      z-index: 2;
     }
   </style>
 </head>
@@ -474,12 +486,14 @@
 
     // Draw the locked stack: each cell keeps the color of the piece that
     // locked there, slightly dimmed so the stack reads as settled next
-    // to the bright falling piece.
+    // to the bright falling piece. Unknown cell values are skipped rather
+    // than crashing the render loop.
     function drawStack() {
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
-          if (!board[r][c]) continue;
-          drawBlock(ctx, c * CELL, r * CELL, board[r][c], true);
+          const cell = board[r][c];
+          if (!cell || !COLORS[cell]) continue;
+          drawBlock(ctx, c * CELL, r * CELL, cell, true);
         }
       }
     }
@@ -512,6 +526,20 @@
       }
     }
 
+    // Cyber-styled overlay text: monospace, letter-spaced, glowing.
+    function drawOverlayText(text, color, size, y, spacing = "6px") {
+      ctx.save();
+      ctx.font = "bold " + size + 'px Consolas, "Courier New", monospace';
+      ctx.letterSpacing = spacing;
+      ctx.textAlign = "center";
+      ctx.textBaseline = "middle";
+      ctx.shadowColor = color;
+      ctx.shadowBlur = 16;
+      ctx.fillStyle = color;
+      ctx.fillText(text, canvas.width / 2, y);
+      ctx.restore();
+    }
+
     function render() {
       drawBoard();
       drawStack();
@@ -519,21 +547,12 @@
       if (paused) {
         ctx.fillStyle = "rgba(0, 0, 0, 0.6)";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = "#ccc";
-        ctx.font = "bold 32px sans-serif";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.fillText("PAUSED", canvas.width / 2, canvas.height / 2);
+        drawOverlayText("PAUSED", "#00e5ff", 32, canvas.height / 2);
       } else if (gameOver) {
         ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        ctx.fillStyle = "#ccc";
-        ctx.textAlign = "center";
-        ctx.textBaseline = "middle";
-        ctx.font = "bold 32px sans-serif";
-        ctx.fillText("GAME OVER", canvas.width / 2, canvas.height / 2 - 20);
-        ctx.font = "14px sans-serif";
-        ctx.fillText("press R to restart", canvas.width / 2, canvas.height / 2 + 16);
+        drawOverlayText("GAME OVER", "#ff2e4d", 34, canvas.height / 2 - 20);
+        drawOverlayText("PRESS R TO RESTART", "rgba(0, 229, 255, 0.85)", 13, canvas.height / 2 + 18, "3px");
       }
     }
 
