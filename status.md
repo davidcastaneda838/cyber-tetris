@@ -30,7 +30,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- Nothing yet. Next unchecked step: step 3 — all 7 tetrominoes with random spawn + rotation.
+- Nothing yet. Next unchecked step: step 4 — keyboard controls.
 
 ## Next up
 
@@ -39,8 +39,7 @@
 
 - [x] step 1: game page scaffold — `index.html` created: 10×20 canvas board (300×600, 30px cells), black background, faint cell grid, styled border; verified in browser, no console errors
 - [x] step 2: gravity + first tetromino — board model (occupied-cell grid), collision check, 500ms game tick, I-piece spawns at top and falls to the floor; verified by pixel-scanning the piece's column at spawn / mid-fall / floor, no console errors
-- [ ] step 3: all 7 tetrominoes — random spawn from the full set (I, O, T, S, Z, J, L), rotation works
-  check: reload the page several times — different pieces appear; rotation changes the piece's orientation (even at walls where possible)
+- [x] step 3: all 7 tetrominoes — full set (I, O, T, S, Z, J, L) with random spawn + centered x, CW rotation with basic wall kicks (try 0/-1/+1); temporary click-to-rotate trigger until keyboard arrives; verified: random variety across 6 reloads, rotation correct, right-wall I rotates, true kick case (vertical T at x=8 → x=7), no console errors
 - [ ] step 4: keyboard controls — ← → move, ↑ rotate, ↓ soft drop, Space hard drop, P pause
   check: open page and press each key — piece responds instantly; Space slams it to the bottom; P freezes/resumes gravity
 - [ ] step 5: collision + locking + stacking — pieces lock on landing and stack without overlapping

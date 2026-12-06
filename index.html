@@ -42,17 +42,59 @@
     // Locked pieces get written here in a later step.
     const board = Array.from({ length: ROWS }, () => Array(COLS).fill(0));
 
-    // Tetromino shapes as matrices of 1s. Step 2 has one shape;
-    // the full set of 7 arrives in step 3.
+    // All 7 tetrominoes as matrices of 1s.
     const SHAPES = {
       I: [[1, 1, 1, 1]],
+      O: [[1, 1], [1, 1]],
+      T: [[1, 1, 1], [0, 1, 0]],
+      S: [[0, 1, 1], [1, 1, 0]],
+      Z: [[1, 1, 0], [0, 1, 1]],
+      J: [[1, 0, 0], [1, 1, 1]],
+      L: [[0, 0, 1], [1, 1, 1]],
     };
 
     // The falling piece: shape matrix + position on the board grid.
     let piece = spawnPiece();
 
+    // Spawn a random piece, horizontally centered.
     function spawnPiece() {
-      return { name: "I", matrix: SHAPES.I, x: 3, y: 0 };
+      const names = Object.keys(SHAPES);
+      const name = names[Math.floor(Math.random() * names.length)];
+      const matrix = SHAPES[name];
+      return {
+        name,
+        matrix,
+        x: Math.floor((COLS - matrix[0].length) / 2),
+        y: 0,
+      };
+    }
+
+    // Rotate a matrix 90° clockwise into a new matrix.
+    function rotateCW(matrix) {
+      const rows = matrix.length;
+      const cols = matrix[0].length;
+      const out = Array.from({ length: cols }, () => Array(rows).fill(0));
+      for (let r = 0; r < rows; r++) {
+        for (let c = 0; c < cols; c++) {
+          out[c][rows - 1 - r] = matrix[r][c];
+        }
+      }
+      return out;
+    }
+
+    // Rotate the current piece if it fits. Near walls, try nudging one
+    // cell left or right (a basic "wall kick"). If nothing fits, the
+    // rotation is simply not applied.
+    function rotatePiece() {
+      const rotated = rotateCW(piece.matrix);
+      for (const dx of [0, -1, 1]) {
+        if (!collides(rotated, piece.x + dx, piece.y)) {
+          piece.matrix = rotated;
+          piece.x += dx;
+          return true;
+        }
+      }
+      return false;
     }
 
     // True if any cell of `matrix` placed at (px, py) would hit a wall,
@@ -119,10 +161,27 @@
       drawPiece();
     }
 
+    // TEMPORARY (until keyboard controls in step 4): click the board
+    // to rotate the piece.
+    canvas.addEventListener("click", () => {
+      if (rotatePiece()) render();
+    });
+
     // Game loop: gravity ticks every 500 ms.
     setInterval(tick, 500);
 
     render();
+
+    // Debug/test hook: lets automated checks inspect and reposition the
+    // piece without touching game logic. Harmless during play.
+    window.__tetris = {
+      get piece() { return piece; },
+      force(name, x, y, matrix) {
+        piece = { name, matrix: matrix || SHAPES[name], x, y };
+        render();
+        return piece;
+      },
+    };
   </script>
 </body>
 </html>
