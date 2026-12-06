@@ -14,13 +14,17 @@
       align-items: center;
       justify-content: center;
       gap: 12px;
-      background: #111;
+      background: radial-gradient(ellipse at 50% 32%, #232c4a 0%, #131a2e 45%, #0a0d18 100%);
       color: #ccc;
       font-family: sans-serif;
     }
     #board {
-      border: 2px solid #555;
+      border: 2px solid #00e5ff;
       background: #000;
+      box-shadow:
+        0 0 14px rgba(0, 229, 255, 0.55),
+        0 0 44px rgba(0, 229, 255, 0.18),
+        inset 0 0 18px rgba(0, 229, 255, 0.12);
     }
     #game {
       display: flex;
@@ -32,8 +36,11 @@
       flex-direction: column;
       gap: 14px;
       padding: 12px 10px;
-      border: 2px solid #555;
-      background: #000;
+      border: 2px solid rgba(0, 229, 255, 0.7);
+      background: rgba(4, 8, 12, 0.92);
+      box-shadow:
+        0 0 12px rgba(0, 229, 255, 0.35),
+        inset 0 0 14px rgba(0, 229, 255, 0.07);
     }
     #hud .stat {
       display: flex;
@@ -42,19 +49,45 @@
     #hud .label {
       font-size: 10px;
       letter-spacing: 2px;
-      color: #777;
+      color: rgba(0, 229, 255, 0.8);
     }
     #hud .value {
       font-size: 22px;
-      color: #ccc;
+      color: #e8f6ff;
     }
     #next {
-      border: 1px solid #333;
+      border: 1px solid rgba(0, 229, 255, 0.4);
       margin-top: 2px;
+    }
+    /* CRT scanlines over everything, purely cosmetic */
+    #scanlines {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      background: repeating-linear-gradient(
+        0deg,
+        rgba(0, 0, 0, 0.38) 0 1px,
+        transparent 1px 3px
+      );
+      z-index: 10;
+    }
+    /* Animated circuit backdrop sits behind the game */
+    #bg {
+      position: fixed;
+      top: 0;
+      left: 0;
+      width: 100vw;
+      height: 100vh;
+      z-index: 0;
+    }
+    h1, #game {
+      position: relative;
+      z-index: 1;
     }
   </style>
 </head>
 <body>
+  <canvas id="bg"></canvas>
   <h1>Cyber Tetris</h1>
   <div id="game">
     <canvas id="board" width="300" height="600"></canvas>
@@ -65,6 +98,7 @@
       <div class="stat"><span class="label">NEXT</span><canvas id="next" width="120" height="120"></canvas></div>
     </div>
   </div>
+  <div id="scanlines"></div>
   <script>
     "use strict";
 
@@ -606,6 +640,172 @@
         dropInterval = intervalFor(level);
         updateHud();
       },
+    };
+
+    // ---- Animated circuit backdrop ----
+    // Purely decorative: faint PCB traces with glowing electron pulses
+    // streaming along them. Independent of game state; its own rAF loop
+    // (which browsers throttle automatically in hidden tabs).
+
+    const bgCanvas = document.getElementById("bg");
+    const bgCtx = bgCanvas.getContext("2d");
+    const bgPalette = Object.values(COLORS);
+
+    let bgTraces = [];    // { pts, color } polylines in CSS pixels
+    let bgStatic = null;  // offscreen canvas: traces, vias, pads (drawn once)
+    let bgElectrons = []; // { path, dist, speed }
+    let bgLast = 0;
+    let bgFrameMs = 0;
+
+    function bgPathLength(pts) {
+      let len = 0;
+      for (let i = 1; i < pts.length; i++) {
+        len += Math.hypot(pts[i][0] - pts[i - 1][0], pts[i][1] - pts[i - 1][1]);
+      }
+      return len;
+    }
+
+    // Position at distance d along a polyline.
+    function bgPointAt(pts, d) {
+      for (let i = 1; i < pts.length; i++) {
+        const dx = pts[i][0] - pts[i - 1][0];
+        const dy = pts[i][1] - pts[i - 1][1];
+        const seg = Math.hypot(dx, dy);
+        if (d <= seg || i === pts.length - 1) {
+          const t = seg ? Math.min(1, d / seg) : 0;
+          return [pts[i - 1][0] + dx * t, pts[i - 1][1] + dy * t];
+        }
+        d -= seg;
+      }
+      return pts[pts.length - 1];
+    }
+
+    // Rebuild traces + static layer + electrons for the current viewport.
+    function bgBuild() {
+      const W = innerWidth;
+      const H = innerHeight;
+      bgTraces = [];
+
+      const count = Math.max(14, Math.round((W * H) / 42000));
+      for (let i = 0; i < count; i++) {
+        const pts = [[Math.random() * W, Math.random() * H]];
+        let [x, y] = pts[0];
+        let horiz = Math.random() < 0.5;
+        const segs = 3 + Math.floor(Math.random() * 4);
+        for (let s = 0; s < segs; s++) {
+          const len = 70 + Math.random() * 220;
+          const dir = Math.random() < 0.5 ? 1 : -1;
+          if (horiz) x = Math.min(W - 10, Math.max(10, x + dir * len));
+          else y = Math.min(H - 10, Math.max(10, y + dir * len));
+          pts.push([x, y]);
+          horiz = !horiz;
+        }
+        bgTraces.push({ pts, color: bgPalette[i % bgPalette.length] });
+      }
+
+      // Static layer: traces, vias at bends, a pad at each path end
+      const dpr = window.devicePixelRatio || 1;
+      bgStatic = document.createElement("canvas");
+      bgStatic.width = W * dpr;
+      bgStatic.height = H * dpr;
+      const g = bgStatic.getContext("2d");
+      g.setTransform(dpr, 0, 0, dpr, 0, 0);
+      g.lineCap = "round";
+      g.lineJoin = "round";
+      for (const t of bgTraces) {
+        g.strokeStyle = "rgba(0, 229, 255, 0.09)";
+        g.lineWidth = 2;
+        g.beginPath();
+        g.moveTo(t.pts[0][0], t.pts[0][1]);
+        for (const [px, py] of t.pts.slice(1)) g.lineTo(px, py);
+        g.stroke();
+        g.fillStyle = "rgba(0, 229, 255, 0.16)";
+        for (const [px, py] of t.pts.slice(1, -1)) {
+          g.beginPath();
+          g.arc(px, py, 2.2, 0, Math.PI * 2);
+          g.fill();
+        }
+        const [ex, ey] = t.pts[t.pts.length - 1];
+        g.strokeStyle = "rgba(0, 229, 255, 0.18)";
+        g.strokeRect(ex - 3, ey - 3, 6, 6);
+      }
+
+      // Two electron pulses per trace, evenly spaced, palette-colored
+      bgElectrons = [];
+      bgTraces.forEach((t, i) => {
+        const len = bgPathLength(t.pts);
+        for (let k = 0; k < 2; k++) {
+          bgElectrons.push({
+            path: i,
+            dist: (len * k) / 2 + Math.random() * 40,
+            speed: 40 + Math.random() * 70,
+          });
+        }
+      });
+    }
+
+    function bgResize() {
+      const dpr = window.devicePixelRatio || 1;
+      bgCanvas.width = innerWidth * dpr;
+      bgCanvas.height = innerHeight * dpr;
+      bgCtx.setTransform(dpr, 0, 0, dpr, 0, 0);
+      bgBuild();
+    }
+
+    // Glowing electron sprite per color (pre-rendered radial gradient —
+    // no per-frame shadowBlur).
+    const bgDots = {};
+    function bgDot(color) {
+      if (!bgDots[color]) {
+        const cv = document.createElement("canvas");
+        cv.width = cv.height = 22;
+        const g = cv.getContext("2d");
+        const grad = g.createRadialGradient(11, 11, 0, 11, 11, 11);
+        grad.addColorStop(0, "#ffffff");
+        grad.addColorStop(0.3, color);
+        grad.addColorStop(1, color + "00");
+        g.fillStyle = grad;
+        g.fillRect(0, 0, 22, 22);
+        bgDots[color] = cv;
+      }
+      return bgDots[color];
+    }
+
+    function bgFrame(now) {
+      const dtMs = bgLast ? now - bgLast : 16;
+      bgLast = now;
+      bgFrameMs = dtMs;
+      const dt = Math.min(0.1, dtMs / 1000);
+      bgCtx.clearRect(0, 0, innerWidth, innerHeight);
+      bgCtx.drawImage(bgStatic, 0, 0, innerWidth, innerHeight);
+      for (const e of bgElectrons) {
+        const t = bgTraces[e.path];
+        const len = bgPathLength(t.pts);
+        e.dist = (e.dist + e.speed * dt) % len;
+        for (let k = 3; k >= 0; k--) {
+          const [x, y] = bgPointAt(t.pts, (e.dist - k * 5 + len) % len);
+          const s = k === 0 ? 22 : 13;
+          bgCtx.globalAlpha = k === 0 ? 0.95 : 0.3 - k * 0.06;
+          bgCtx.drawImage(bgDot(t.color), x - s / 2, y - s / 2, s, s);
+        }
+      }
+      bgCtx.globalAlpha = 1;
+      requestAnimationFrame(bgFrame);
+    }
+
+    window.addEventListener("resize", bgResize);
+    bgResize();
+    requestAnimationFrame((n) => {
+      bgLast = n;
+      bgFrame(n);
+    });
+
+    // Test hook for the backdrop (harmless during play).
+    window.__bg = {
+      get pathCount() { return bgTraces.length; },
+      get electronCount() { return bgElectrons.length; },
+      get electrons() { return bgElectrons.map(e => ({ path: e.path, dist: e.dist })); },
+      get frameMs() { return bgFrameMs; },
     };
   </script>
 </body>

@@ -39,7 +39,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- Step 12 IN PROGRESS: themed backdrop. Plan: dark radial-gradient page background, fixed CRT scanline overlay (repeating-linear-gradient, pointer-events none), neon cyan board frame with glow shadows, restyled HUD panel + preview frame. Next: verify visually + playability, then present for review.
+- Step 13 IN PROGRESS: typography + overlays. Plan: monospace type stack across the page, uppercase letter-spaced title with cyan neon text-shadow, HUD labels/values themed, canvas PAUSED + GAME OVER overlays restyled (monospace, letter-spacing, glow via shadowBlur; GAME OVER in the red palette color). Next: verify visually (normal, paused, game-over screenshots), then present for review.
 
 ## Next up
 
@@ -48,8 +48,7 @@
 
 - [x] step 10: piece colors + glossy circuit chips — per-piece neon palette (COLORS map); board cells store the piece name so locked cells keep their color; drawBlock() renders every cell as a glossy PCB component: colored base, per-piece printed circuit motif (PRINTS map: I bus traces, O CPU die + pads, T branch, S/Z curves, J/L hooks with pads), strong gloss + specular hot-spot, shaded bottom, component outline; stack dimmed 0.8; falling/stack/preview all share the treatment; agent-verified (pixel-exact colors ×7, per-motif ink landmarks, motif distinctness, gloss delta, dimmed stack) + approved by user review 2026-12-06
 - [x] step 11: neon glow — every block casts a neon glow in its own color (shadowBlur under the base fill) + bright rim along the top edge; finished chips pre-rendered once into cached offscreen sprites (SPRITE_PAD margin) and stamped with drawImage, so glow costs ~0 ms/frame instead of live blur on 200+ cells; falling/stack(dimmed)/preview all glow; agent-verified (halo pixels above/left/preview/dimmed-stack, base+motif unchanged, render ≈0 ms) + approved by user review 2026-12-06
-- [ ] step 12: themed backdrop — scanline overlay + dark gradient background, neon cyan board frame, restyled HUD panel
-  check: screenshot shows backdrop/frame/panel; game fully playable, no console errors
+- [x] step 12: themed backdrop + animated circuit — dark blue-violet radial gradient (brightened after user feedback), CRT scanline overlay, neon cyan board frame + restyled HUD/preview panels; PLUS user-requested animated circuit backdrop: pre-rendered PCB trace layer (manhattan routing, vias, end pads) with glowing palette-colored electron pulses + trails on an independent rAF loop (auto-suspends when tab hidden); density tuned up to 20 traces / 40 electrons at user request; agent-verified (counts, electron motion at ~69px/s, frameMs ~16.7, playability) + approved by user review 2026-12-06
 - [ ] step 13: typography + overlays — cyberpunk type treatment (monospace, uppercase, letter-spacing, neon text glow) for title, HUD labels, PAUSED and GAME OVER overlays
   check: screenshots show themed title/labels/overlays; no console errors
 - [ ] step 14: theme end-to-end verification — full visual pass + full manual game on the themed build
