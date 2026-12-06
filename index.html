@@ -159,6 +159,30 @@
       L: [[0, 0, 1], [1, 1, 1]],
     };
 
+    // ---- 7-bag randomizer ----
+    // All 7 piece names are shuffled and dealt one per spawn; when the
+    // bag runs dry it is refilled with a fresh shuffle. Same long-run
+    // distribution as pure random, but the same piece can never appear
+    // more than twice in a row (end of one bag + start of the next) and
+    // every piece shows up within any 12 draws — no more 7-I streaks.
+    // (Declared here, ABOVE the first spawnPiece() call.)
+    const PIECE_NAMES = Object.keys(SHAPES);
+    let bag = [];
+    const dealLog = [];   // debug: deal order + bag depth (capped, for verification)
+
+    // Fisher-Yates shuffle, in place.
+    function shuffle(a) {
+      for (let i = a.length - 1; i > 0; i--) {
+        const j = Math.floor(Math.random() * (i + 1));
+        [a[i], a[j]] = [a[j], a[i]];
+      }
+      return a;
+    }
+
+    function refillBag() {
+      bag = shuffle(PIECE_NAMES.slice());
+    }
+
     // Neon-tuned classic palette, one color per piece.
     const COLORS = {
       I: "#00e5ff", // cyan
@@ -298,10 +322,12 @@
       render();
     }
 
-    // Spawn a random piece, horizontally centered.
+    // Spawn the next piece from the bag, horizontally centered.
     function spawnPiece() {
-      const names = Object.keys(SHAPES);
-      const name = names[Math.floor(Math.random() * names.length)];
+      if (!bag.length) refillBag();
+      const name = bag.pop();
+      dealLog.push({ name, bagLeft: bag.length });
+      if (dealLog.length > 70) dealLog.shift();
       const matrix = SHAPES[name];
       return {
         name,
@@ -448,6 +474,7 @@
       lines = 0;
       level = 1;
       dropInterval = intervalFor(level);
+      refillBag();   // a restart deals from a fresh bag
       nextPiece = spawnPiece();
       piece = spawnPiece();
       gameOver = false;
@@ -1247,6 +1274,8 @@
       get sfxLog() { return sfxLog.slice(); },
       get music() { return { on: !!musicTimer, step: musicStep, loops: musicLoops, track: currentTrack, trackLoop, lookahead: musicLookahead, lastAt: musicLastAt, nextInMs: audioCtx && musicTimer ? Math.round((musicNextTime - audioCtx.currentTime) * 1000) : null }; },
       get musicLog() { return musicLog.slice(); },
+      get bag() { return bag.slice(); },
+      get dealLog() { return dealLog.slice(); },
       get musicBuses() { return audioCtx ? { ctx: audioCtx, music: musicGain, synth: synthGain, drums: drumsGain } : null; },
       force(name, x, y, matrix) {
         piece = { name, matrix: matrix || SHAPES[name], x, y };
