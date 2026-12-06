@@ -52,7 +52,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- In progress: step 22 — music (original chiptune loop scheduled on the audio clock, gapless loops, survives level changes and GC). Next after: agent-verify the check, then present for user review.
+- In progress: step 23 — volume control + pause behavior (M mute toggle, on-screen volume slider, music holds while paused via ctx suspend, music stops on game over, mute preference survives restart). Next after: agent-verify the check, then present for user review.
 
 ## Next up
 
@@ -62,8 +62,7 @@
 - [ ] step 20: SFX core — tiny Web Audio synth (no audio files): blips for move / rotate / soft drop, thud for hard drop, tick for lock; AudioContext created lazily and resumed on the first keydown (autoplay policy); master gain node for later volume control
   check: each action makes its own distinct short sound; no sound before the first keypress; no console errors
 - [x] step 21: event SFX — line-clear chime at flash start: ascending E-minor-pentatonic ladder, one extra higher note per cleared row (clear1 2 notes … clear4 5 notes + held G6 finale); lock tick skipped on the flash path so the chime owns it; level-up fanfare in finishClear only when level increases (C-major triad + held top note); game-over sting (3 falling notes + 220→55Hz slide) via new endGame() helper used by both game-over sites; agent-verified (clear1/clear2/clear4 distinct logged note sets, levelup only at the 10-line boundary, sting on forced top-out, restart clean after sting, no console errors) + approved by user review 2026-12-06
-- [ ] step 22: music — simple chiptune loop (original arpeggio/bass line, no copyrighted melody) scheduled via the audio clock so it loops without gaps; keeps playing across level changes
-  check: music loops seamlessly during play; does not stutter on garbage collection or level-ups
+- [x] step 22: music — original two-section UNDERGROUND TECHNO loop at 136 BPM in E minor, alternating automatically (A "peak time": 4-on-floor kick + sidechain pump, offbeat/16th hats, rimshots, 303-style resonant acid line, Em7 stabs, sub rumble; B "stripped": kick + rumble + detuned dark drone + sparse metallic perc, no melody) — A 2 loops → B 2 loops → back; section-final bar swaps melody for a rising filtered-noise riser into the switch; all scheduled on the audio clock with a 0.35s lookahead (100ms ticks, stall-skip recovery, deepened lookahead when tab hidden) → gapless, GC/level-up-proof; own musicGain→synth/drums buses under master; musicLog debug log (bulk-trimmed) + music/musicBuses getters; reworked twice from user feedback (chiptune → EDM → underground techno); agent-verified (no music pre-keypress, 40s+ onset grid maxErr 2.5e-15 with 5 wraps, 24-bar structural audit: kick 4/bar everywhere, all kinds in position, zero cross-track leakage, riser exactly at each section-final bar, acid complete 16/16 in non-riser A bars and absent elsewhere, duck min 0.41 in A / 1.0 in B, audible peak 0.18, SFX unaffected, music survives restart, no console errors) + approved by user review 2026-12-06
 - [ ] step 23: volume control + pause behavior — M toggles mute, on-screen volume slider, music stops/holds while paused and on game over while SFX stay silent too; state survives restart sensibly
   check: M mutes/unmutes instantly; slider changes loudness; pause silences music; restart keeps the mute preference
 - [ ] step 24: sound end-to-end verification — user plays a full game with sound on and approves

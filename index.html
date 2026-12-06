@@ -699,22 +699,40 @@
         masterGain.connect(audioCtx.destination);
       }
       if (audioCtx.state === "suspended") audioCtx.resume();
+      startMusic();   // the music loop starts with the unlocked audio
     }
 
     // One synthesized note: oscillator + exponential decay envelope.
     // `end` (optional) slides the pitch down, e.g. the hard-drop thud.
-    function tone({ freq, end, type = "square", ms = 50, vol = 0.12, when = 0 }) {
+    // `at` schedules on an absolute audio-clock time (music scheduler);
+    // `dest` routes to a specific bus (default is the sfx/master feed);
+    // `lp` adds a lowpass filter (softens the saw bass); `attack` gives
+    // pads a slow fade-in instead of an instant hit.
+    function tone({ freq, end, type = "square", ms = 50, vol = 0.12, at, when = 0, dest, lp, attack = 0 }) {
       if (!audioCtx || !masterGain) return;
-      const t0 = audioCtx.currentTime + when;
+      const t0 = (at !== undefined) ? at : audioCtx.currentTime + when;
       const dur = ms / 1000;
       const osc = audioCtx.createOscillator();
       const g = audioCtx.createGain();
       osc.type = type;
       osc.frequency.setValueAtTime(freq, t0);
       if (end) osc.frequency.exponentialRampToValueAtTime(end, t0 + dur);
-      g.gain.setValueAtTime(vol, t0);
+      if (attack > 0) {
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(vol, t0 + attack);
+      } else {
+        g.gain.setValueAtTime(vol, t0);
+      }
       g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
-      osc.connect(g).connect(masterGain);
+      if (lp) {
+        const f = audioCtx.createBiquadFilter();
+        f.type = "lowpass";
+        f.frequency.value = lp;
+        osc.connect(f).connect(g);
+      } else {
+        osc.connect(g);
+      }
+      g.connect(dest || masterGain);
       osc.start(t0);
       osc.stop(t0 + dur + 0.03);
     }
@@ -797,6 +815,261 @@
       tone({ freq: 523, type: "square", ms: 160, vol: 0.12, when: 0.34 });
       tone({ freq: 220, end: 55, type: "sine", ms: 500, vol: 0.3, when: 0.55 });
     }
+
+    // ---- Music (underground techno loop) ----
+    // An original two-section underground techno loop at 136 BPM in
+    // E minor. Track A "peak time": four-on-the-floor kick, offbeat +
+    // 16th hats, rimshots on beats 2/4, a rolling 303-style acid line
+    // (resonant filter sweeps with accents), dark minor-7th stabs, and
+    // a sub rumble — with the synth bus sidechain-ducked at every kick.
+    // Track B "stripped": kick + sub rumble + a dark detuned drone with
+    // sparse metallic percussion — hypnotic, no melody.
+    // Sections ALTERNATE: A plays SECTION_LOOPS.A full loops, then B
+    // plays SECTION_LOOPS.B, back and forth. The final bar of each
+    // section drops its melodic content and adds a rising filtered-noise
+    // riser into the switch, so the handoff lands intentionally. Noise
+    // drums use one shared buffer. Everything is scheduled strictly on
+    // the AUDIO CLOCK with a lookahead window (not per-note timers), so
+    // timer jitter and garbage collection can never gap the audio, and
+    // the scheduler is independent of gravity (level-ups don't touch
+    // it). Music runs through its own buses under masterGain so a later
+    // volume control can balance it.
+
+    const MUSIC_BPM = 136;
+    const MUSIC_STEP = 60 / MUSIC_BPM / 4; // one 16th note (~0.117 s)
+    const MUSIC_LOOKAHEAD = 0.35;          // seconds scheduled ahead
+    const MUSIC_TICK = 100;                // scheduler interval (ms)
+
+    // Harmony per bar (all original): a dark 7th-chord stab voicing plus
+    // the bar's bass (E2…) and sub (E1…) roots.
+    const MUSIC_CHORDS = [
+      { stab: [329.63, 392.00, 493.88, 587.33], bass: 82.41, sub: 41.20 },  // Em7 / E2 / E1
+      { stab: [261.63, 329.63, 392.00, 493.88], bass: 65.41, sub: 32.70 },  // Cmaj7 / C2 / C1
+      { stab: [392.00, 493.88, 587.33, 739.99], bass: 98.00, sub: 49.00 },  // Gmaj7 / G2 / G1
+      { stab: [293.66, 369.99, 440.00, 523.25], bass: 73.42, sub: 36.71 },  // D7 / D2 / D1
+    ];
+    const MUSIC_BAR = 16;                            // 16th steps per bar
+    const MUSIC_STEPS = MUSIC_BAR * MUSIC_CHORDS.length;     // 64-step loop
+
+    // How many full loops each section plays before the switch.
+    const SECTION_LOOPS = { A: 2, B: 2 };
+
+    // 303-style acid line: a 2-bar pattern (32 16ths) of indices into an
+    // E-minor-pentatonic note table. Hypnotic repetition on purpose.
+    const ACID_NOTES = [82.41, 98.00, 110.00, 123.47, 146.83, 164.81, 196.00, 220.00];
+    const ACID_PATTERN = [
+      0, 0, 7, 0,  2, 0, 5, 7,  0, 0, 7, 4,  2, 0, 5, 3,
+      0, 0, 7, 0,  2, 0, 5, 7,  4, 0, 7, 5,  3, 2, 1, 0,
+    ];
+
+    let musicGain = null;
+    let synthGain = null;    // bass + arp bus, ducked at every kick
+    let drumsGain = null;    // kick + clap + hats bus
+    let musicTimer = null;
+    let musicStep = 0;
+    let musicNextTime = 0;   // audio-clock time of the next scheduled step
+    let musicLastAt = 0;     // last scheduled onset (for verification)
+    let musicLoops = 0;      // completed loop wraps (all sections)
+    let currentTrack = "A";  // "A" = drop, "B" = breakdown
+    let trackLoop = 0;       // completed loops within the current section
+    let musicLookahead = MUSIC_LOOKAHEAD;
+    let noiseBuf = null;
+
+    // Debug log of scheduled music events (capped), for verification.
+    const musicLog = [];
+
+    function startMusic() {
+      if (musicTimer || !audioCtx) return;
+      musicGain = audioCtx.createGain();
+      musicGain.gain.value = 0.5;
+      musicGain.connect(masterGain);
+      synthGain = audioCtx.createGain();
+      synthGain.gain.value = 1;
+      synthGain.connect(musicGain);
+      drumsGain = audioCtx.createGain();
+      drumsGain.gain.value = 0.9;
+      drumsGain.connect(musicGain);
+      musicStep = 0;
+      musicNextTime = audioCtx.currentTime + 0.15;
+      musicTimer = setInterval(scheduleMusic, MUSIC_TICK);
+    }
+
+    // One noise burst (hats, rimshots, risers): shared white-noise buffer
+    // through a filter + decay envelope. `attack` fades in first (risers
+    // sweep up), `freqEnd` slides the filter (the sweep itself), `loop`
+    // covers bursts longer than the buffer.
+    function noiseHit({ at, ms = 50, vol = 0.2, type = "highpass", freq = 7000, freqEnd, attack = 0, dest }) {
+      if (!audioCtx || !masterGain) return;
+      if (!noiseBuf) {
+        noiseBuf = audioCtx.createBuffer(1, (audioCtx.sampleRate * 0.3) | 0, audioCtx.sampleRate);
+        const d = noiseBuf.getChannelData(0);
+        for (let i = 0; i < d.length; i++) d[i] = Math.random() * 2 - 1;
+      }
+      const t0 = (at !== undefined) ? at : audioCtx.currentTime;
+      const dur = ms / 1000;
+      const src = audioCtx.createBufferSource();
+      src.buffer = noiseBuf;
+      src.loop = true;
+      const f = audioCtx.createBiquadFilter();
+      f.type = type;
+      f.frequency.setValueAtTime(freq, t0);
+      if (freqEnd) f.frequency.exponentialRampToValueAtTime(freqEnd, t0 + dur);
+      const g = audioCtx.createGain();
+      if (attack > 0) {
+        g.gain.setValueAtTime(0.0001, t0);
+        g.gain.linearRampToValueAtTime(vol, t0 + attack);
+      } else {
+        g.gain.setValueAtTime(vol, t0);
+      }
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + dur);
+      src.connect(f).connect(g).connect(dest || masterGain);
+      src.start(t0);
+      src.stop(t0 + dur + 0.03);
+    }
+
+    // Sidechain pump: duck the synth bus at every kick, recover fast.
+    function duckSynth(t) {
+      const g = synthGain.gain;
+      g.setValueAtTime(1, t - 0.005);
+      g.linearRampToValueAtTime(0.4, t + 0.02);
+      g.linearRampToValueAtTime(1, t + 0.2);
+    }
+
+    // Schedule every step whose onset falls inside the lookahead window.
+    // Dispatches each step to the current track's writer; at a loop wrap
+    // the section counter advances and may flip A -> B -> A. Because
+    // scheduling is strictly on the audio-clock grid, the flip lands
+    // exactly on the audible loop boundary.
+    function scheduleMusic() {
+      if (!audioCtx || !musicGain) return;
+      const now = audioCtx.currentTime;
+      if (musicNextTime < now) {
+        // Recover from a long stall (e.g. throttled background tab):
+        // skip ahead instead of dumping a burst of late notes.
+        musicNextTime = now + 0.05;
+      }
+      while (musicNextTime < now + musicLookahead) {
+        const barIdx = Math.floor(musicStep / MUSIC_BAR) % MUSIC_CHORDS.length;
+        const chord = MUSIC_CHORDS[barIdx];
+        const s = musicStep % MUSIC_BAR;
+        const limit = SECTION_LOOPS[currentTrack];
+        // Final bar of the section's final loop: rising fill into the switch.
+        const fill = barIdx === MUSIC_CHORDS.length - 1 && trackLoop === limit - 1;
+        if (currentTrack === "A") trackAStep(chord, s, musicNextTime, fill);
+        else trackBStep(chord, s, musicNextTime, fill);
+
+        musicLastAt = musicNextTime;
+        musicStep = (musicStep + 1) % MUSIC_STEPS;
+        if (musicStep === 0) {
+          musicLoops++;
+          trackLoop++;
+          if (trackLoop >= SECTION_LOOPS[currentTrack]) {
+            currentTrack = currentTrack === "A" ? "B" : "A";
+            trackLoop = 0;
+          }
+        }
+        musicNextTime += MUSIC_STEP;
+      }
+      // Keep the debug log bounded — bulk-trim the oldest entries.
+      if (musicLog.length > 600) musicLog.splice(0, musicLog.length - 600);
+    }
+
+    // 303-style acid note: saw through a resonant lowpass whose cutoff
+    // snaps high on accents and decays fast — the squelch.
+    function acidNote(freq, accent, at) {
+      if (!audioCtx || !synthGain) return;
+      const dur = 0.13;
+      const osc = audioCtx.createOscillator();
+      osc.type = "sawtooth";
+      osc.frequency.setValueAtTime(freq, at);
+      const f = audioCtx.createBiquadFilter();
+      f.type = "lowpass";
+      f.Q.value = 14;
+      f.frequency.setValueAtTime(accent ? 2600 : 950, at);
+      f.frequency.exponentialRampToValueAtTime(320, at + 0.12);
+      const g = audioCtx.createGain();
+      g.gain.setValueAtTime(accent ? 0.17 : 0.11, at);
+      g.gain.exponentialRampToValueAtTime(0.001, at + dur);
+      osc.connect(f).connect(g).connect(synthGain);
+      osc.start(at);
+      osc.stop(at + dur + 0.03);
+      musicLog.push({ kind: accent ? "acid+" : "acid", at });
+    }
+
+    // Section-ending riser: white noise sweeping up across the whole bar
+    // (crescendo + rising filter) into the track switch.
+    function riser(at) {
+      const barMs = MUSIC_BAR * MUSIC_STEP * 1000;
+      noiseHit({ at, ms: barMs, vol: 0.2, type: "lowpass", freq: 400, freqEnd: 7000, attack: barMs * 0.85 / 1000, dest: drumsGain });
+      musicLog.push({ kind: "riser", at });
+    }
+
+    // ---- Track A: peak time ----
+    function trackAStep(chord, s, at, fill) {
+      if (s % 4 === 0) {
+        // Four-on-the-floor kick + the sidechain duck.
+        tone({ freq: 150, end: 45, type: "sine", ms: 130, vol: 0.8, at, dest: drumsGain });
+        duckSynth(at);
+        musicLog.push({ kind: "kick", at });
+        if (s === 4 || s === 12) {   // rimshots on beats 2 and 4
+          noiseHit({ at, ms: 35, vol: 0.18, type: "bandpass", freq: 3500, dest: drumsGain });
+          musicLog.push({ kind: "rim", at });
+        }
+      }
+      if (s % 4 === 2) {   // offbeat open hats
+        noiseHit({ at, ms: 60, vol: 0.2, dest: drumsGain });
+        musicLog.push({ kind: "hat", at });
+      } else if (s % 2 === 1) {   // quiet 16th ticks between
+        noiseHit({ at, ms: 25, vol: 0.06, dest: drumsGain });
+        musicLog.push({ kind: "tick", at });
+      }
+      if (s === 0) {   // sub rumble holding down the bar
+        tone({ freq: chord.sub, type: "sine", ms: 1600, vol: 0.26, at, attack: 0.05, dest: synthGain });
+        musicLog.push({ kind: "rumble", at });
+      }
+      if (s === 2 || s === 10) {   // dark minor-7th stabs, offbeat
+        for (const f of chord.stab) {
+          tone({ freq: f, type: "sawtooth", lp: 2200, ms: 130, vol: 0.085, at, dest: synthGain });
+        }
+        musicLog.push({ kind: "stab", at });
+      }
+      if (!fill) {
+        // Rolling 303-style acid — the hypnotic underground motor.
+        const pos = musicStep % ACID_PATTERN.length;
+        acidNote(ACID_NOTES[ACID_PATTERN[pos]], pos % 4 === 0, at);
+      } else if (s === 0) {
+        riser(at);   // melodic content drops out, the riser takes the bar
+      }
+    }
+
+    // ---- Track B: stripped ----
+    function trackBStep(chord, s, at, fill) {
+      if (s % 4 === 0) {   // the kick keeps rolling through the strip-down
+        tone({ freq: 150, end: 45, type: "sine", ms: 130, vol: 0.8, at, dest: drumsGain });
+        musicLog.push({ kind: "kick", at });
+      }
+      if (s === 0) {   // sub rumble + dark detuned drone across the bar
+        tone({ freq: chord.sub, type: "sine", ms: 1600, vol: 0.26, at, attack: 0.05, dest: synthGain });
+        tone({ freq: chord.bass * 2 * 1.003, type: "sawtooth", lp: 500, ms: 1600, vol: 0.05, at, attack: 0.4, dest: synthGain });
+        tone({ freq: chord.bass * 2 * 0.997, type: "sawtooth", lp: 500, ms: 1600, vol: 0.05, at, attack: 0.4, dest: synthGain });
+        musicLog.push({ kind: "drone", at });
+      }
+      if (s % 2 === 0) {   // soft 8th-note hat ticks
+        noiseHit({ at, ms: 30, vol: 0.06, dest: drumsGain });
+        musicLog.push({ kind: "tick", at });
+      }
+      if (s % 8 === 7) {   // sparse metallic perc accents
+        noiseHit({ at, ms: 60, vol: 0.15, type: "bandpass", freq: 5200, dest: drumsGain });
+        musicLog.push({ kind: "perc", at });
+      }
+      if (fill && s === 0) riser(at);
+    }
+
+    // A hidden tab throttles setInterval to ~1s; deepen the lookahead so
+    // the music keeps flowing while the player is away.
+    document.addEventListener("visibilitychange", () => {
+      musicLookahead = document.hidden ? 1.6 : MUSIC_LOOKAHEAD;
+    });
 
     // ---- Input (keyboard) ----
 
@@ -905,6 +1178,9 @@
       get audio() { return { ctx: !!audioCtx, state: audioCtx ? audioCtx.state : null, master: !!masterGain }; },
       get audioNodes() { return { ctx: audioCtx, master: masterGain }; },
       get sfxLog() { return sfxLog.slice(); },
+      get music() { return { on: !!musicTimer, step: musicStep, loops: musicLoops, track: currentTrack, trackLoop, lookahead: musicLookahead, lastAt: musicLastAt, nextInMs: audioCtx && musicTimer ? Math.round((musicNextTime - audioCtx.currentTime) * 1000) : null }; },
+      get musicLog() { return musicLog.slice(); },
+      get musicBuses() { return audioCtx ? { ctx: audioCtx, music: musicGain, synth: synthGain, drums: drumsGain } : null; },
       force(name, x, y, matrix) {
         piece = { name, matrix: matrix || SHAPES[name], x, y };
         render();
