@@ -267,6 +267,29 @@
     let flashLeft = 0;
     let flashTimer = null;
 
+    // Lock feedback: the just-locked cells pulse bright for a moment.
+    // Skipped on the flash path (the row flash is the feedback there).
+    const PULSE_MS = 120;
+    let lockPulse = null;   // { cells: [[row, col], ...], color, left }
+    let pulseTimer = null;
+
+    function startLockPulse(cells, color) {
+      if (pulseTimer) clearInterval(pulseTimer);
+      lockPulse = { cells, color, left: PULSE_MS };
+      pulseTimer = setInterval(pulseStep, 30);
+    }
+
+    function pulseStep() {
+      if (paused) return;   // hold the pulse during pause
+      lockPulse.left -= 30;
+      if (lockPulse.left <= 0) {
+        clearInterval(pulseTimer);
+        pulseTimer = null;
+        lockPulse = null;
+      }
+      render();
+    }
+
     // Spawn a random piece, horizontally centered.
     function spawnPiece() {
       const names = Object.keys(SHAPES);
@@ -345,6 +368,13 @@
         flashTimer = setInterval(flashStep, FLASH_STEP);
         render();
       } else {
+        const cells = [];
+        for (let r = 0; r < matrix.length; r++) {
+          for (let c = 0; c < matrix[r].length; c++) {
+            if (matrix[r][c]) cells.push([y + r, x + c]);
+          }
+        }
+        startLockPulse(cells, COLORS[name]);
         piece = nextPiece;
         nextPiece = spawnPiece();
         drawNext();
@@ -388,6 +418,11 @@
       }
       flashRows = null;
       flashLeft = 0;
+      if (pulseTimer) {
+        clearInterval(pulseTimer);
+        pulseTimer = null;
+      }
+      lockPulse = null;
       for (const row of board) row.fill(0);
       score = 0;
       lines = 0;
@@ -604,6 +639,13 @@
       drawBoard();
       drawStack();
       drawPiece();
+      if (lockPulse) {
+        // Brief white pulse on the cells that just locked, fading out
+        ctx.fillStyle = "rgba(255, 255, 255, " + (0.55 * (lockPulse.left / PULSE_MS)).toFixed(3) + ")";
+        for (const [r, c] of lockPulse.cells) {
+          ctx.fillRect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2);
+        }
+      }
       if (flashRows) {
         // Bright white burn-out over the rows about to clear (drawn
         // before the pause dimming, so a frozen flash stays visible)
@@ -710,6 +752,7 @@
       get paused() { return paused; },
       get gameOver() { return gameOver; },
       get flash() { return flashRows ? { rows: flashRows, left: flashLeft } : null; },
+      get pulse() { return lockPulse ? { cells: lockPulse.cells.length, left: lockPulse.left } : null; },
       get colors() { return COLORS; },
       get score() { return score; },
       get level() { return level; },
