@@ -30,7 +30,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- USER REVIEW of built step 6 (commit e76becd) — line clears. Steps 4-5 approved by user 2026-12-06. The user needs to see a full row disappear with rows above shifting down; approves or flags issues — a flagged issue reopens the step (fix → re-verify → re-present). Step 7 starts only after step 6 is approved.
+- Step 7: score, level, speed-up + next-piece preview. Plan: score/lines/level HUD panel next to the board, preview canvas for the next piece, scoring 100/300/500/800 × level, level = 1 + floor(lines/10), gravity interval shrinks per level (switch setInterval to a self-scheduling timeout so the interval can change). Next: build, agent-verify (score math, level-up, faster ticks, preview rotation through locks), then present for user review.
 
 ## Next up
 
@@ -42,8 +42,7 @@
 - [x] step 3: all 7 tetrominoes — full set (I, O, T, S, Z, J, L) with random spawn + centered x, CW rotation with basic wall kicks (try 0/-1/+1); temporary click-to-rotate trigger until keyboard arrives; verified: random variety across 6 reloads, rotation correct, right-wall I rotates, true kick case (vertical T at x=8 → x=7), no console errors
 - [x] step 4: keyboard controls — keydown handler (← → move with wall clamp, ↑ rotate, ↓ soft drop = 1 row, Space hard drop, P pause with PAUSED overlay that freezes gravity AND input); temporary click-to-rotate removed; agent-verified via dispatched keydowns in-browser + approved by user review 2026-12-06
 - [x] step 5: collision + locking + stacking — lockPiece() writes the matrix into the board grid and spawns the next piece; locks on gravity tick when descent is blocked AND immediately on hard drop; drawStack() renders locked cells (dimmer gray); agent-verified (exact stack cells, no overlap) + approved by user review 2026-12-06
-- [ ] step 6: line clears — a full row disappears and everything above shifts down (built + agent-verified, commit e76becd — awaiting user review)
-  check: fill one row completely — it vanishes and the rows above move down by one
+- [x] step 6: line clears — clearLines() keeps non-full rows in order, pads empty rows on top (handles multi-row clears); runs on every lock; agent-verified (single clear with shift-down, double clear) + approved by user review 2026-12-06
 - [ ] step 7: score, level, speed-up + next-piece preview — HUD shows score/level; gravity accelerates per level; next piece is previewed
   check: clear lines — score increases; over successive level-ups the fall speed is visibly faster; the preview panel always shows the next piece
 - [ ] step 8: game over + restart — reaching the top ends the game; a restart control resets everything
