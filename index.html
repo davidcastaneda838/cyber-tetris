@@ -96,13 +96,27 @@
       position: relative;
       z-index: 2;
     }
+    #boardwrap {
+      position: relative;
+    }
+    /* Particle overlay, aligned with the board's paint area (inside its
+       2px border) and never intercepting input */
+    #fx {
+      position: absolute;
+      top: 2px;
+      left: 2px;
+      pointer-events: none;
+    }
   </style>
 </head>
 <body>
   <canvas id="bg"></canvas>
   <h1>Cyber Tetris</h1>
   <div id="game">
-    <canvas id="board" width="300" height="600"></canvas>
+    <div id="boardwrap">
+      <canvas id="board" width="300" height="600"></canvas>
+      <canvas id="fx" width="300" height="600"></canvas>
+    </div>
     <div id="hud">
       <div class="stat"><span class="label">SCORE</span><span class="value" id="score">0</span></div>
       <div class="stat"><span class="label">LEVEL</span><span class="value" id="level">1</span></div>
@@ -350,7 +364,9 @@
     function finishClear() {
       clearInterval(flashTimer);
       flashTimer = null;
+      const rows = flashRows;
       flashRows = null;
+      spawnClearParticles(rows);   // reads cell colors before they vanish
       const cleared = clearLines();
       score += LINE_POINTS[cleared] * level;
       lines += cleared;
@@ -878,6 +894,77 @@
       get electronCount() { return bgElectrons.length; },
       get electrons() { return bgElectrons.map(e => ({ path: e.path, dist: e.dist })); },
       get frameMs() { return bgFrameMs; },
+    };
+
+    // ---- Line-clear particles ----
+    // A transparent canvas sits exactly over the board's paint area; a
+    // burst of glowing particles sprays out of each cleared cell and
+    // fades under a touch of gravity. Its own rAF loop, independent of
+    // the game tick. Pausing clears the overlay; after game over the
+    // last burst is allowed to play out.
+
+    const fxCanvas = document.getElementById("fx");
+    const fxCtx = fxCanvas.getContext("2d");
+    let particles = [];
+    let fxLast = 0;
+    let fxFrameMs = 0;
+
+    // One burst per cleared row: 2-3 particles per doomed cell, in the
+    // cell's own color. (Called while the cells still exist.)
+    function spawnClearParticles(rows) {
+      for (const r of rows) {
+        for (let c = 0; c < COLS; c++) {
+          const color = COLORS[board[r][c]];
+          if (!color) continue;
+          const n = 2 + Math.floor(Math.random() * 2);
+          for (let i = 0; i < n && particles.length < 240; i++) {
+            particles.push({
+              x: c * CELL + CELL / 2 + (Math.random() - 0.5) * 10,
+              y: r * CELL + CELL / 2 + (Math.random() - 0.5) * 10,
+              vx: (Math.random() - 0.5) * 240,
+              vy: -60 - Math.random() * 180,
+              color,
+              life: 0.45 + Math.random() * 0.35,   // seconds
+              age: 0,
+              size: 8 + Math.random() * 10,
+            });
+          }
+        }
+      }
+    }
+
+    function fxFrame(now) {
+      const dtMs = fxLast ? now - fxLast : 16;
+      fxLast = now;
+      fxFrameMs = dtMs;
+      fxCtx.clearRect(0, 0, fxCanvas.width, fxCanvas.height);
+      if (particles.length && !paused) {
+        const dt = Math.min(0.05, dtMs / 1000);
+        for (const p of particles) {
+          p.age += dt;
+          p.vy += 520 * dt;   // gravity
+          p.x += p.vx * dt;
+          p.y += p.vy * dt;
+        }
+        particles = particles.filter(p => p.age < p.life);
+        for (const p of particles) {
+          fxCtx.globalAlpha = 1 - p.age / p.life;
+          fxCtx.drawImage(bgDot(p.color), p.x - p.size / 2, p.y - p.size / 2, p.size, p.size);
+        }
+        fxCtx.globalAlpha = 1;
+      }
+      requestAnimationFrame(fxFrame);
+    }
+
+    requestAnimationFrame((n) => {
+      fxLast = n;
+      fxFrame(n);
+    });
+
+    // Test hook for the particle layer (harmless during play).
+    window.__fx = {
+      get count() { return particles.length; },
+      get frameMs() { return Math.round(fxFrameMs * 10) / 10; },
     };
   </script>
 </body>

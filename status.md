@@ -45,7 +45,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- Step 16 IN PROGRESS: line-clear particles. Plan: transparent fx canvas overlaid exactly on the board (pointer-events none); at finishClear, capture each doomed cell's color BEFORE clearLines and spawn 2-3 glowing particles per cell (pre-rendered radial-glow sprites shared with the backdrop's bgDot), physics: upward velocity + gravity + fade over ~0.5-0.8s; own rAF loop, pause clears the overlay, particles play out over game over. Next: agent-verify (spawn count, visible pixels, full fade, frame budget), then present for review.
+- Step 17 IN PROGRESS: lock feedback. Plan: startLockPulse() records the locked cells + color right after they enter the board (non-flash path); bright white overlay on those cells fades over ~120ms via pause-aware countdown; pulse skipped on the flash path (the flash is the feedback there). Next: agent-verify (pulse on hard drop + gravity locks, fade-out, pause-hold), then present for review.
 
 ## Next up
 
@@ -53,8 +53,7 @@
 <!-- EVERY step needs a `check:` line — the runnable command or exact manual action that proves it done. -->
 
 - [x] step 15: line-clear flash — locks that complete rows enter a 150ms flash state (FLASH_MS/FLASH_STEP constants, pause-aware flashStep countdown via setInterval): piece goes null, gravity + input hold, full rows burn out white (alpha 0.75→0.25) then clearLines() + scoring + next piece run in finishClear(); flash overlay drawn before pause dimming so a frozen flash stays visible; R cancels cleanly; agent-verified (flash engage/release, exact marker shift III0000III, +100 scoring, pause-hold through the window, plain locks unaffected) + approved by user review 2026-12-06
-- [ ] step 16: line-clear particles — burst of glowing particles (in the cleared cells' colors) flying out of cleared rows, fading out
-  check: clearing a row sprays particles that fade; frame budget unaffected; no console errors
+- [x] step 16: line-clear particles — transparent fx canvas overlaid on the board's paint area (pointer-events none); at finishClear each doomed cell sprays 2-3 glowing particles in its own color (240 cap), upward velocity + gravity + fade over 0.45-0.8s, drawn with the shared radial-glow sprites; own rAF loop (~16.6ms), pause clears the overlay, post-game-over bursts play out; agent-verified (27 particles single clear / 52 double, full fade to zero lit pixels, frame budget) + approved by user review 2026-12-06
 - [ ] step 17: lock feedback — the piece flashes/pulses briefly when it locks into the stack
   check: every lock (gravity or hard drop) shows a quick bright pulse on the locked cells
 - [ ] step 18: screen shake — small board shake on hard drop and on line clears (scaled by lines cleared); easy-to-tune constants
