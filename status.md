@@ -59,7 +59,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- In progress: step 28 — ship docs (rewrite README to match the finished game + CHANGELOG.md with the phase history). Next after: agent-verify, then present for user review; then step 29 is the user's final ship approval.
+- In progress: step 29 — ship end-to-end verification. Ball is in the user's court: play the final build once more and approve the release; after approval, tag v0.5-ship.
 
 ## Next up
 
@@ -68,8 +68,7 @@
 
 - [x] step 26: high-score persistence — best score in localStorage key "cyber-tetris-hi" (try/catch guarded both ways), loaded on start, live HI-SCORE HUD stat that updates the MOMENT the best is beaten (inside updateHud), saved on every beat; agent-verified (seeded 50 → staged +100 clear → HUD flipped to 100 live + storage written "100"; load logic round-trips in-session; no console errors) — ENVIRONMENT CAVEAT: the OpenCode preview tab gives workspace pages an ephemeral per-load localStorage partition (a raw canary setItem also vanishes on reload there), so cross-reload durability is proven by the standard code pattern, not demoable in-preview; real persistence holds when the file is opened directly in a normal browser — noted in "How to run / verify", final real-browser confirmation folded into step 29 + approved by user review 2026-12-06
 - [x] step 27: game-over score display — GAME OVER overlay now shows the final score (white "SCORE  <n>" line) plus a yellow NEW HI-SCORE! callout whenever the run beat the stored best (newHiThisGame flag set in updateHud's beat branch, reset on restart); PRESS-R line shifts conditionally to keep both variants tight; agent-verified (pixel-scan A: no-new-best → 0 yellow + score line present; pixel-scan B: new-best → 457 yellow callout pixels; flag resets on restart; authentic screenshot produced via real staged clears showing SCORE 300 + NEW HI-SCORE! with HUD consistent; storage cleaned after tests; no console errors) + approved by user review 2026-12-06
-- [ ] step 28: ship docs — README rewritten to match the finished game (features, controls, how to run, tech notes) + CHANGELOG.md with the phase history
-  check: README features/controls match reality; changelog covers phases 1-5; no code changes
+- [x] step 28: ship docs — README.md rewritten to match the finished game (features, controls table, run instructions with the audio-unlock + persistence gotchas, tech notes) + CHANGELOG.md with the full release history (v0.1-mvp / v0.2-theme / v0.3-juice / v0.4-sound + Unreleased + v0.5-ship placeholder); agent-verified: all 7 README controls match the keydown handler, every feature claim backed by code constants (7-bag, 100/300/500/800 scoring, 0.85^lv gravity floored 80ms, 150ms flash, 120ms pulse, cybetris-hi key, 136 BPM), changelog matches real git tags, line-count claim corrected to ~1,500 after measuring 1,473, git status docs-only (no game code touched) + approved by user review 2026-12-06
 - [ ] step 29: ship end-to-end verification — user plays the final build and approves the release; tag v0.5-ship
   check: user plays one final game and approves
 
