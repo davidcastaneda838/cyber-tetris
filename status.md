@@ -39,7 +39,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- Step 11 IN PROGRESS: neon glow. Plan: shadowBlur glow around every block + bright top rim edge; pre-render each piece's finished block ONCE into an offscreen sprite (glow included) and drawImage per cell — live shadowBlur on ~200 blocks per frame would be a perf killer. Next: agent-verify (glow halo pixels outside blocks, unchanged base/motif/finish, dimmed stack glow, preview glow, render-time budget), then present for review.
+- Step 12 IN PROGRESS: themed backdrop. Plan: dark radial-gradient page background, fixed CRT scanline overlay (repeating-linear-gradient, pointer-events none), neon cyan board frame with glow shadows, restyled HUD panel + preview frame. Next: verify visually + playability, then present for review.
 
 ## Next up
 
@@ -47,8 +47,7 @@
 <!-- EVERY step needs a `check:` line — the runnable command or exact manual action that proves it done. -->
 
 - [x] step 10: piece colors + glossy circuit chips — per-piece neon palette (COLORS map); board cells store the piece name so locked cells keep their color; drawBlock() renders every cell as a glossy PCB component: colored base, per-piece printed circuit motif (PRINTS map: I bus traces, O CPU die + pads, T branch, S/Z curves, J/L hooks with pads), strong gloss + specular hot-spot, shaded bottom, component outline; stack dimmed 0.8; falling/stack/preview all share the treatment; agent-verified (pixel-exact colors ×7, per-motif ink landmarks, motif distinctness, gloss delta, dimmed stack) + approved by user review 2026-12-06
-- [ ] step 11: neon glow — canvas shadowBlur glow on falling piece, stack and preview blocks; brighter block edges
-  check: screenshot shows visible glow around blocks; game still runs smoothly, no console errors
+- [x] step 11: neon glow — every block casts a neon glow in its own color (shadowBlur under the base fill) + bright rim along the top edge; finished chips pre-rendered once into cached offscreen sprites (SPRITE_PAD margin) and stamped with drawImage, so glow costs ~0 ms/frame instead of live blur on 200+ cells; falling/stack(dimmed)/preview all glow; agent-verified (halo pixels above/left/preview/dimmed-stack, base+motif unchanged, render ≈0 ms) + approved by user review 2026-12-06
 - [ ] step 12: themed backdrop — scanline overlay + dark gradient background, neon cyan board frame, restyled HUD panel
   check: screenshot shows backdrop/frame/panel; game fully playable, no console errors
 - [ ] step 13: typography + overlays — cyberpunk type treatment (monospace, uppercase, letter-spacing, neon text glow) for title, HUD labels, PAUSED and GAME OVER overlays

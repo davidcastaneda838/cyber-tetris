@@ -349,17 +349,19 @@
       }
     }
 
-    // Draw one block as a glossy circuit-board component: colored base,
-    // the piece's own printed chip motif, a strong glossy top sheen with
-    // a specular hot-spot, shaded bottom, thin outline.
-    // (x, y) = top-left pixel of the cell.
-    function drawBlock(g, x, y, color, name, dim = false) {
+    // Paint one finished block (glow included) into any 2D context.
+    // (x, y) = top-left pixel of the cell. The glow is a shadow cast by
+    // the base fill, so it follows the block silhouette.
+    function paintBlock(g, x, y, color, name) {
+      // Neon glow: shadow under the base fill
       g.save();
-      if (dim) g.globalAlpha = 0.8;
-
-      // Base
+      g.shadowColor = color;
+      g.shadowBlur = 10;
       g.fillStyle = color;
       g.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
+      g.restore();
+
+      g.save();
 
       // This piece's printed circuit motif, in a darker tone of the base
       g.strokeStyle = "rgba(0, 0, 0, 0.4)";
@@ -386,12 +388,42 @@
       g.fillStyle = shade;
       g.fillRect(x + 1, y + CELL - 12, CELL - 2, 11);
 
-      // Component outline
+      // Component outline + bright neon rim along the top edge
       g.strokeStyle = "rgba(0, 0, 0, 0.5)";
       g.lineWidth = 1;
       g.strokeRect(x + 1.5, y + 1.5, CELL - 3, CELL - 3);
+      g.strokeStyle = "rgba(255, 255, 255, 0.4)";
+      g.beginPath();
+      g.moveTo(x + 2, y + 1.5);
+      g.lineTo(x + CELL - 2, y + 1.5);
+      g.stroke();
 
       g.restore();
+    }
+
+    // Pre-rendered block sprites: one finished chip per piece, glow
+    // included. Painting live shadowBlur on ~200 cells per frame would
+    // be far too slow — a cached drawImage is not.
+    const SPRITE_PAD = 14; // transparent margin around a block, for the glow
+    const blockSprites = {};
+
+    function blockSprite(name) {
+      if (!blockSprites[name]) {
+        const size = CELL + SPRITE_PAD * 2;
+        const cv = document.createElement("canvas");
+        cv.width = size;
+        cv.height = size;
+        paintBlock(cv.getContext("2d"), SPRITE_PAD, SPRITE_PAD, COLORS[name], name);
+        blockSprites[name] = cv;
+      }
+      return blockSprites[name];
+    }
+
+    // Draw one block by stamping its cached sprite.
+    function drawBlock(g, x, y, name, dim = false) {
+      if (dim) g.globalAlpha = 0.8;
+      g.drawImage(blockSprite(name), x - SPRITE_PAD, y - SPRITE_PAD);
+      if (dim) g.globalAlpha = 1;
     }
 
     // Draw the falling piece in its own color (1px inset so the grid
@@ -401,7 +433,7 @@
       for (let r = 0; r < matrix.length; r++) {
         for (let c = 0; c < matrix[r].length; c++) {
           if (!matrix[r][c]) continue;
-          drawBlock(ctx, (x + c) * CELL, (y + r) * CELL, COLORS[piece.name], piece.name);
+          drawBlock(ctx, (x + c) * CELL, (y + r) * CELL, piece.name);
         }
       }
     }
@@ -413,7 +445,7 @@
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           if (!board[r][c]) continue;
-          drawBlock(ctx, c * CELL, r * CELL, COLORS[board[r][c]], board[r][c], true);
+          drawBlock(ctx, c * CELL, r * CELL, board[r][c], true);
         }
       }
     }
@@ -441,7 +473,7 @@
       for (let r = 0; r < m.length; r++) {
         for (let c = 0; c < m[r].length; c++) {
           if (!m[r][c]) continue;
-          drawBlock(nctx, ox + c * CELL, oy + r * CELL, COLORS[nextPiece.name], nextPiece.name);
+          drawBlock(nctx, ox + c * CELL, oy + r * CELL, nextPiece.name);
         }
       }
     }
