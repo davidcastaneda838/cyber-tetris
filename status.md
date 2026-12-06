@@ -30,7 +30,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- Step 7: score, level, speed-up + next-piece preview. Plan: score/lines/level HUD panel next to the board, preview canvas for the next piece, scoring 100/300/500/800 × level, level = 1 + floor(lines/10), gravity interval shrinks per level (switch setInterval to a self-scheduling timeout so the interval can change). Next: build, agent-verify (score math, level-up, faster ticks, preview rotation through locks), then present for user review.
+- Step 8: game over + restart. Plan: after each lock, if the freshly spawned piece collides immediately, set gameOver (ticks + input freeze except R); GAME OVER overlay on canvas; R restarts (reset board, score, lines, level, speed, piece queue). Next: build, agent-verify (forced game over, frozen input, full restart state), then present for user review.
 
 ## Next up
 
@@ -43,8 +43,7 @@
 - [x] step 4: keyboard controls — keydown handler (← → move with wall clamp, ↑ rotate, ↓ soft drop = 1 row, Space hard drop, P pause with PAUSED overlay that freezes gravity AND input); temporary click-to-rotate removed; agent-verified via dispatched keydowns in-browser + approved by user review 2026-12-06
 - [x] step 5: collision + locking + stacking — lockPiece() writes the matrix into the board grid and spawns the next piece; locks on gravity tick when descent is blocked AND immediately on hard drop; drawStack() renders locked cells (dimmer gray); agent-verified (exact stack cells, no overlap) + approved by user review 2026-12-06
 - [x] step 6: line clears — clearLines() keeps non-full rows in order, pads empty rows on top (handles multi-row clears); runs on every lock; agent-verified (single clear with shift-down, double clear) + approved by user review 2026-12-06
-- [ ] step 7: score, level, speed-up + next-piece preview — HUD shows score/level; gravity accelerates per level; next piece is previewed
-  check: clear lines — score increases; over successive level-ups the fall speed is visibly faster; the preview panel always shows the next piece
+- [x] step 7: score, level, speed-up + next-piece preview — HUD panel (SCORE/LEVEL/LINES) + 4×4 NEXT preview canvas; scoring 100/300/500/800 × level (triggering line scores at old level, standard); level = 1 + floor(lines/10); gravity 500ms × 0.85^(level-1), floor 80ms, via self-scheduling timeout; agent-verified (score math incl. double clear, level-up boundary, 261ms ticks at level 5 → 5 rows/1.5s vs 3 at level 1, preview queue rotation) + 2 layout bugs fixed + approved by user review 2026-12-06
 - [ ] step 8: game over + restart — reaching the top ends the game; a restart control resets everything
   check: stack pieces to the top — a game-over state appears; restart clears the board and starts a fresh game
 - [ ] step 9: MVP end-to-end verification — full manual playthrough of the finished core (plain styling)

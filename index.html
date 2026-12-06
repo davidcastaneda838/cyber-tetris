@@ -22,11 +22,49 @@
       border: 2px solid #555;
       background: #000;
     }
+    #game {
+      display: flex;
+      gap: 16px;
+      align-items: flex-start;
+    }
+    #hud {
+      display: flex;
+      flex-direction: column;
+      gap: 14px;
+      padding: 12px 10px;
+      border: 2px solid #555;
+      background: #000;
+    }
+    #hud .stat {
+      display: flex;
+      flex-direction: column;
+    }
+    #hud .label {
+      font-size: 10px;
+      letter-spacing: 2px;
+      color: #777;
+    }
+    #hud .value {
+      font-size: 22px;
+      color: #ccc;
+    }
+    #next {
+      border: 1px solid #333;
+      margin-top: 2px;
+    }
   </style>
 </head>
 <body>
   <h1>Cyber Tetris</h1>
-  <canvas id="board" width="300" height="600"></canvas>
+  <div id="game">
+    <canvas id="board" width="300" height="600"></canvas>
+    <div id="hud">
+      <div class="stat"><span class="label">SCORE</span><span class="value" id="score">0</span></div>
+      <div class="stat"><span class="label">LEVEL</span><span class="value" id="level">1</span></div>
+      <div class="stat"><span class="label">LINES</span><span class="value" id="lines">0</span></div>
+      <div class="stat"><span class="label">NEXT</span><canvas id="next" width="120" height="120"></canvas></div>
+    </div>
+  </div>
   <script>
     "use strict";
 
@@ -53,8 +91,26 @@
       L: [[0, 0, 1], [1, 1, 1]],
     };
 
-    // The falling piece: shape matrix + position on the board grid.
+    // The falling piece + a one-deep queue: the next piece is drawn in
+    // the preview panel and becomes current when the current one locks.
+    let nextPiece = spawnPiece();
     let piece = spawnPiece();
+
+    // ---- Score / level / speed ----
+
+    let score = 0;
+    let lines = 0;
+    let level = 1;
+
+    // Points per lines-cleared-in-one-lock (index = rows cleared).
+    const LINE_POINTS = [0, 100, 300, 500, 800];
+
+    // Gravity interval for a level: 500 ms at level 1, ~15% faster per
+    // level, never below 80 ms.
+    function intervalFor(lv) {
+      return Math.max(80, Math.round(500 * Math.pow(0.85, lv - 1)));
+    }
+    let dropInterval = intervalFor(level);
 
     // Spawn a random piece, horizontally centered.
     function spawnPiece() {
@@ -113,8 +169,8 @@
     }
 
     // Write the current piece into the board grid, clear any full rows,
-    // then spawn the next piece. (A spawn that lands on a full stack ends
-    // the game — handled in step 8.)
+    // score the clear, then pull the next piece from the queue.
+    // (A spawn that lands on a full stack ends the game — handled in step 8.)
     function lockPiece() {
       const { matrix, x, y } = piece;
       for (let r = 0; r < matrix.length; r++) {
@@ -122,14 +178,23 @@
           if (matrix[r][c]) board[y + r][x + c] = 1;
         }
       }
-      clearLines();
-      piece = spawnPiece();
+      const cleared = clearLines();
+      if (cleared) {
+        score += LINE_POINTS[cleared] * level;
+        lines += cleared;
+        level = 1 + Math.floor(lines / 10);
+        dropInterval = intervalFor(level);
+        updateHud();
+      }
+      piece = nextPiece;
+      nextPiece = spawnPiece();
+      drawNext();
     }
 
     // Remove every full row: keep the incomplete rows in order, pad with
     // empty rows on top. Rows above a clear shift down by the number of
     // cleared rows beneath them. Returns the number of rows cleared
-    // (scoring arrives in step 7).
+    // (used for scoring).
     function clearLines() {
       const kept = board.filter(row => row.some(c => !c));
       const cleared = ROWS - kept.length;
@@ -197,6 +262,35 @@
         for (let c = 0; c < COLS; c++) {
           if (!board[r][c]) continue;
           ctx.fillRect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2);
+        }
+      }
+    }
+
+    // HUD elements + preview canvas.
+    const scoreEl = document.getElementById("score");
+    const levelEl = document.getElementById("level");
+    const linesEl = document.getElementById("lines");
+    const nextCanvas = document.getElementById("next");
+    const nctx = nextCanvas.getContext("2d");
+
+    function updateHud() {
+      scoreEl.textContent = score;
+      levelEl.textContent = level;
+      linesEl.textContent = lines;
+    }
+
+    // Draw the queued piece centered in the 4x4-cell preview box.
+    function drawNext() {
+      nctx.fillStyle = "#000";
+      nctx.fillRect(0, 0, nextCanvas.width, nextCanvas.height);
+      const m = nextPiece.matrix;
+      const ox = Math.floor((nextCanvas.width - m[0].length * CELL) / 2);
+      const oy = Math.floor((nextCanvas.height - m.length * CELL) / 2);
+      nctx.fillStyle = "#999";
+      for (let r = 0; r < m.length; r++) {
+        for (let c = 0; c < m[r].length; c++) {
+          if (!m[r][c]) continue;
+          nctx.fillRect(ox + c * CELL + 1, oy + r * CELL + 1, CELL - 2, CELL - 2);
         }
       }
     }
@@ -272,10 +366,21 @@
       e.preventDefault();
     });
 
-    // Game loop: gravity ticks every 500 ms.
-    setInterval(tick, 500);
+    // Game loop: gravity ticks every `dropInterval` ms. The interval is
+    // re-read each cycle, so a level-up speeds gravity up immediately.
+    // While paused, tick() no-ops but the loop keeps cycling.
+    function scheduleTick() {
+      setTimeout(() => {
+        tick();
+        scheduleTick();
+      }, dropInterval);
+    }
+
+    scheduleTick();
 
     render();
+    updateHud();
+    drawNext();
 
     // Debug/test hook: lets automated checks inspect and reposition the
     // piece without touching game logic. Harmless during play.
@@ -283,10 +388,22 @@
       get piece() { return piece; },
       get board() { return board; },
       get paused() { return paused; },
+      get score() { return score; },
+      get level() { return level; },
+      get lines() { return lines; },
+      get interval() { return dropInterval; },
+      get next() { return { name: nextPiece.name, matrix: nextPiece.matrix }; },
       force(name, x, y, matrix) {
         piece = { name, matrix: matrix || SHAPES[name], x, y };
         render();
         return piece;
+      },
+      // Test helper: jump the lines counter (and level/speed) directly.
+      setLines(n) {
+        lines = n;
+        level = 1 + Math.floor(n / 10);
+        dropInterval = intervalFor(level);
+        updateHud();
       },
     };
   </script>
