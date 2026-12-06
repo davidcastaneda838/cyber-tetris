@@ -30,7 +30,7 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- USER REVIEW of built steps 4-6 (commits 2e5c734, a280d07, e76becd) — keyboard controls, locking+stacking, line clears. Agent-side checks all passed; per the review gate (AGENTS.md rule 3) the user plays the game in the open browser tab and either approves each step or flags issues — a flagged issue reopens that step (fix → re-verify → re-present). Step 7 starts only after approval.
+- USER REVIEW of built steps 5-6 (commits a280d07, e76becd) — locking+stacking, line clears. Step 4 approved by user 2026-12-06. Agent-side checks all passed; the user approves each step or flags issues — a flagged issue reopens that step (fix → re-verify → re-present). Step 7 starts only after both are approved.
 
 ## Next up
 
@@ -40,8 +40,7 @@
 - [x] step 1: game page scaffold — `index.html` created: 10×20 canvas board (300×600, 30px cells), black background, faint cell grid, styled border; verified in browser, no console errors
 - [x] step 2: gravity + first tetromino — board model (occupied-cell grid), collision check, 500ms game tick, I-piece spawns at top and falls to the floor; verified by pixel-scanning the piece's column at spawn / mid-fall / floor, no console errors
 - [x] step 3: all 7 tetrominoes — full set (I, O, T, S, Z, J, L) with random spawn + centered x, CW rotation with basic wall kicks (try 0/-1/+1); temporary click-to-rotate trigger until keyboard arrives; verified: random variety across 6 reloads, rotation correct, right-wall I rotates, true kick case (vertical T at x=8 → x=7), no console errors
-- [ ] step 4: keyboard controls — ← → move, ↑ rotate, ↓ soft drop, Space hard drop, P pause (built + agent-verified, commit 2e5c734 — awaiting user review)
-  check: open page and press each key — piece responds instantly; Space slams it to the bottom; P freezes/resumes gravity
+- [x] step 4: keyboard controls — keydown handler (← → move with wall clamp, ↑ rotate, ↓ soft drop = 1 row, Space hard drop, P pause with PAUSED overlay that freezes gravity AND input); temporary click-to-rotate removed; agent-verified via dispatched keydowns in-browser + approved by user review 2026-12-06
 - [ ] step 5: collision + locking + stacking — pieces lock on landing and stack without overlapping (built + agent-verified, commit a280d07 — awaiting user review)
   check: drop several pieces in the same columns — they stack on top of each other with no overlap
 - [ ] step 6: line clears — a full row disappears and everything above shifts down (built + agent-verified, commit e76becd — awaiting user review)
