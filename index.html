@@ -480,6 +480,7 @@
       piece = spawnPiece();
       gameOver = false;
       paused = false;
+      newHiThisGame = false;
       updateHud();
       drawNext();
       render();
@@ -658,6 +659,7 @@
     // persistent best in that case.
     const HI_KEY = "cyber-tetris-hi";
     let hiScore = 0;
+    let newHiThisGame = false;   // true once this game beats the stored best
     try {
       hiScore = parseInt(localStorage.getItem(HI_KEY), 10) || 0;
     } catch (e) { /* storage unavailable: hi-score simply won't persist */ }
@@ -677,6 +679,7 @@
       if (score > hiScore) {
         hiScore = score;
         saveHiScore();
+        newHiThisGame = true;
       }
       hiEl.textContent = hiScore;
     }
@@ -736,8 +739,12 @@
       } else if (gameOver) {
         ctx.fillStyle = "rgba(0, 0, 0, 0.7)";
         ctx.fillRect(0, 0, canvas.width, canvas.height);
-        drawOverlayText("GAME OVER", "#ff2e4d", 34, canvas.height / 2 - 20);
-        drawOverlayText("PRESS R TO RESTART", "rgba(0, 229, 255, 0.85)", 13, canvas.height / 2 + 18, "3px");
+        drawOverlayText("GAME OVER", "#ff2e4d", 34, canvas.height / 2 - 46);
+        drawOverlayText("SCORE  " + score, "#e8f6ff", 22, canvas.height / 2 - 2, "2px");
+        if (newHiThisGame) {
+          drawOverlayText("NEW HI-SCORE!", "#ffe600", 16, canvas.height / 2 + 30, "3px");
+        }
+        drawOverlayText("PRESS R TO RESTART", "rgba(0, 229, 255, 0.85)", 13, canvas.height / 2 + (newHiThisGame ? 60 : 30), "3px");
       }
     }
 
@@ -1294,6 +1301,7 @@
       get lines() { return lines; },
       get interval() { return dropInterval; },
       get hi() { return hiScore; },
+      get newHi() { return newHiThisGame; },
       get next() { return { name: nextPiece.name, matrix: nextPiece.matrix }; },
       get audio() { return { ctx: !!audioCtx, state: audioCtx ? audioCtx.state : null, master: !!masterGain }; },
       get audioCtl() { return { muted, vol: +volSlider.value, ctxState: audioCtx ? audioCtx.state : null }; },
