@@ -25,18 +25,6 @@
 <!-- Format: - [x] step 1: <what> — <one-line note of what was actually done> -->
 
 - [x] step 0: project scaffold — README, status.md, AGENTS.md, .gitignore, git init, GitHub repo created
-
-## In progress
-
-<!-- Exactly where the current/last session stopped, and what to do next. -->
-
-- Step 9: MVP end-to-end verification — the USER plays one full game start → game over in the browser tab (plain styling), confirming: movement, rotation, drops, line clears, score/level, game over, restart — all without errors. No code expected; if the user flags anything, it reopens the relevant step. After sign-off, the MVP is done and Phase 2 (cyberpunk theme) gets broken down into "Next up".
-
-## Next up
-
-<!-- The next ~10 bite-size steps as checkboxes. One step = few files + one commit. -->
-<!-- EVERY step needs a `check:` line — the runnable command or exact manual action that proves it done. -->
-
 - [x] step 1: game page scaffold — `index.html` created: 10×20 canvas board (300×600, 30px cells), black background, faint cell grid, styled border; verified in browser, no console errors
 - [x] step 2: gravity + first tetromino — board model (occupied-cell grid), collision check, 500ms game tick, I-piece spawns at top and falls to the floor; verified by pixel-scanning the piece's column at spawn / mid-fall / floor, no console errors
 - [x] step 3: all 7 tetrominoes — full set (I, O, T, S, Z, J, L) with random spawn + centered x, CW rotation with basic wall kicks (try 0/-1/+1); temporary click-to-rotate trigger until keyboard arrives; verified: random variety across 6 reloads, rotation correct, right-wall I rotates, true kick case (vertical T at x=8 → x=7), no console errors
@@ -45,14 +33,34 @@
 - [x] step 6: line clears — clearLines() keeps non-full rows in order, pads empty rows on top (handles multi-row clears); runs on every lock; agent-verified (single clear with shift-down, double clear) + approved by user review 2026-12-06
 - [x] step 7: score, level, speed-up + next-piece preview — HUD panel (SCORE/LEVEL/LINES) + 4×4 NEXT preview canvas; scoring 100/300/500/800 × level (triggering line scores at old level, standard); level = 1 + floor(lines/10); gravity 500ms × 0.85^(level-1), floor 80ms, via self-scheduling timeout; agent-verified (score math incl. double clear, level-up boundary, 261ms ticks at level 5 → 5 rows/1.5s vs 3 at level 1, preview queue rotation) + 2 layout bugs fixed + approved by user review 2026-12-06
 - [x] step 8: game over + restart — gameOver set when a freshly spawned piece immediately collides after a lock; ticks + input freeze (except R; P ignored); GAME OVER overlay with "press R to restart"; restart() wipes board and resets score/lines/level/speed/piece queue; agent-verified (forced top-out, frozen input+gravity, full restart state, input live again) + approved by user review 2026-12-06
-- [ ] step 9: MVP end-to-end verification — full manual playthrough of the finished core (plain styling)
-  check: play one full game start → game over: movement, rotation, drops, line clears, score/level, game over, and restart all work without errors
+- [x] step 9: MVP end-to-end verification — user played a full game start → game over in the browser: movement, rotation, drops, stacking, line clears, score/level/speed, preview, pause, game over + restart all confirmed working; passed 2026-12-06. MVP (plain-styling playable core) COMPLETE.
+
+## In progress
+
+<!-- Exactly where the current/last session stopped, and what to do next. -->
+
+- MVP complete and user-verified (steps 1-9). Phase 2 (cyberpunk theme) is broken down in "Next up" below; next work: step 10 — per-piece neon colors.
+
+## Next up
+
+<!-- The next ~10 bite-size steps as checkboxes. One step = few files + one commit. -->
+<!-- EVERY step needs a `check:` line — the runnable command or exact manual action that proves it done. -->
+
+- [ ] step 10: piece colors — each tetromino gets its own neon color (I cyan, O yellow, T purple, S green, Z red, J blue, L orange); board stores color index instead of 1 so locked cells keep their color; board + preview render in color
+  check: every piece is visibly distinct in color; locked cells keep the color they locked as; preview shows the next piece's color
+- [ ] step 11: neon glow — canvas shadowBlur glow on falling piece, stack and preview blocks; brighter block edges
+  check: screenshot shows visible glow around blocks; game still runs smoothly, no console errors
+- [ ] step 12: themed backdrop — scanline overlay + dark gradient background, neon cyan board frame, restyled HUD panel
+  check: screenshot shows backdrop/frame/panel; game fully playable, no console errors
+- [ ] step 13: typography + overlays — cyberpunk type treatment (monospace, uppercase, letter-spacing, neon text glow) for title, HUD labels, PAUSED and GAME OVER overlays
+  check: screenshots show themed title/labels/overlays; no console errors
+- [ ] step 14: theme end-to-end verification — full visual pass + full manual game on the themed build
+  check: user plays one full game on the themed build and approves the look
 
 ## Backlog
 
 <!-- Coarse phases. Do NOT fully detail these; only break down the next phase when "Next up" empties. -->
 
-- Phase 2: Cyberpunk theme — neon palette, glow effects, grid backdrop, scanlines, styled HUD
 - Phase 3: Juice — line-clear flash/particles, screen shake, lock/landing animations
 - Phase 4: Sound — Web Audio chiptune SFX + music (moves on pause, volume control)
 - Phase 5: Ship — high-score persistence (localStorage), final polish pass, changelog
