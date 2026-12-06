@@ -91,6 +91,92 @@
       L: [[0, 0, 1], [1, 1, 1]],
     };
 
+    // Neon-tuned classic palette, one color per piece.
+    const COLORS = {
+      I: "#00e5ff", // cyan
+      O: "#ffe600", // yellow
+      T: "#c400ff", // purple
+      S: "#00ff9f", // green
+      Z: "#ff2e4d", // red
+      J: "#2979ff", // blue
+      L: "#ff9100", // orange
+    };
+
+    // Per-piece printed circuit motifs: every tetromino carries its own
+    // little "chip design", printed dark on each of its cells.
+    const PRINTS = {
+      I(g, x, y) { // bus: three parallel traces, vias on the left
+        for (const dy of [10, 16, 22]) {
+          g.beginPath();
+          g.moveTo(x + 5, y + dy);
+          g.lineTo(x + 25, y + dy);
+          g.stroke();
+          g.beginPath();
+          g.arc(x + 7, y + dy, 2, 0, Math.PI * 2);
+          g.fill();
+        }
+      },
+      O(g, x, y) { // CPU die: square core with four corner pads
+        g.strokeRect(x + 9.5, y + 9.5, 11, 11);
+        for (const [px, py] of [[6, 6], [21, 6], [6, 21], [21, 21]]) {
+          g.fillRect(x + px, y + py, 4, 4);
+        }
+      },
+      T(g, x, y) { // T-branch: spine down, bar across, three vias
+        g.beginPath();
+        g.moveTo(x + 15, y + 6);
+        g.lineTo(x + 15, y + 14);
+        g.lineTo(x + 6, y + 14);
+        g.moveTo(x + 15, y + 14);
+        g.lineTo(x + 24, y + 14);
+        g.stroke();
+        for (const [px, py] of [[15, 6], [6, 14], [24, 14]]) {
+          g.beginPath();
+          g.arc(x + px, y + py, 2.2, 0, Math.PI * 2);
+          g.fill();
+        }
+      },
+      S(g, x, y) { // S-curve: top-right run, drop, bottom-left run
+        g.beginPath();
+        g.moveTo(x + 12, y + 11);
+        g.lineTo(x + 23, y + 11);
+        g.moveTo(x + 12, y + 11);
+        g.lineTo(x + 12, y + 19);
+        g.lineTo(x + 7, y + 19);
+        g.stroke();
+        g.beginPath(); g.arc(x + 23, y + 11, 2.2, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(x + 7, y + 19, 2.2, 0, Math.PI * 2); g.fill();
+      },
+      Z(g, x, y) { // Z-zigzag: mirror of S
+        g.beginPath();
+        g.moveTo(x + 7, y + 11);
+        g.lineTo(x + 18, y + 11);
+        g.lineTo(x + 18, y + 19);
+        g.lineTo(x + 23, y + 19);
+        g.stroke();
+        g.beginPath(); g.arc(x + 7, y + 11, 2.2, 0, Math.PI * 2); g.fill();
+        g.beginPath(); g.arc(x + 23, y + 19, 2.2, 0, Math.PI * 2); g.fill();
+      },
+      J(g, x, y) { // J-hook: down then right into a pad
+        g.beginPath();
+        g.moveTo(x + 9, y + 6);
+        g.lineTo(x + 9, y + 19);
+        g.lineTo(x + 22, y + 19);
+        g.stroke();
+        g.beginPath(); g.arc(x + 9, y + 6, 2.2, 0, Math.PI * 2); g.fill();
+        g.strokeRect(x + 21, y + 16, 5, 5);
+      },
+      L(g, x, y) { // L-hook: down then left into a pad (mirror of J)
+        g.beginPath();
+        g.moveTo(x + 21, y + 6);
+        g.lineTo(x + 21, y + 19);
+        g.lineTo(x + 8, y + 19);
+        g.stroke();
+        g.beginPath(); g.arc(x + 21, y + 6, 2.2, 0, Math.PI * 2); g.fill();
+        g.strokeRect(x + 6, y + 16, 5, 5);
+      },
+    };
+
     // The falling piece + a one-deep queue: the next piece is drawn in
     // the preview panel and becomes current when the current one locks.
     let nextPiece = spawnPiece();
@@ -168,14 +254,15 @@
       return false;
     }
 
-    // Write the current piece into the board grid, clear any full rows,
-    // score the clear, then pull the next piece from the queue.
+    // Write the current piece into the board grid (storing the piece name
+    // so locked cells remember their color), clear any full rows, score
+    // the clear, then pull the next piece from the queue.
     // (A spawn that lands on a full stack ends the game — handled in step 8.)
     function lockPiece() {
-      const { matrix, x, y } = piece;
+      const { name, matrix, x, y } = piece;
       for (let r = 0; r < matrix.length; r++) {
         for (let c = 0; c < matrix[r].length; c++) {
-          if (matrix[r][c]) board[y + r][x + c] = 1;
+          if (matrix[r][c]) board[y + r][x + c] = name;
         }
       }
       const cleared = clearLines();
@@ -262,27 +349,71 @@
       }
     }
 
-    // Draw the falling piece: fill each of its cells (1px inset so the
-    // grid lines stay visible around blocks).
+    // Draw one block as a glossy circuit-board component: colored base,
+    // the piece's own printed chip motif, a strong glossy top sheen with
+    // a specular hot-spot, shaded bottom, thin outline.
+    // (x, y) = top-left pixel of the cell.
+    function drawBlock(g, x, y, color, name, dim = false) {
+      g.save();
+      if (dim) g.globalAlpha = 0.8;
+
+      // Base
+      g.fillStyle = color;
+      g.fillRect(x + 1, y + 1, CELL - 2, CELL - 2);
+
+      // This piece's printed circuit motif, in a darker tone of the base
+      g.strokeStyle = "rgba(0, 0, 0, 0.4)";
+      g.fillStyle = "rgba(0, 0, 0, 0.4)";
+      g.lineWidth = 2;
+      PRINTS[name](g, x, y);
+
+      // Glossy top sheen (strong) + specular hot-spot
+      const gloss = g.createLinearGradient(x, y + 1, x, y + 16);
+      gloss.addColorStop(0, "rgba(255, 255, 255, 0.65)");
+      gloss.addColorStop(0.55, "rgba(255, 255, 255, 0.18)");
+      gloss.addColorStop(1, "rgba(255, 255, 255, 0)");
+      g.fillStyle = gloss;
+      g.fillRect(x + 1, y + 1, CELL - 2, 15);
+      g.fillStyle = "rgba(255, 255, 255, 0.35)";
+      g.beginPath();
+      g.ellipse(x + 9, y + 6, 4.5, 2.5, -0.5, 0, Math.PI * 2);
+      g.fill();
+
+      // Bottom shading
+      const shade = g.createLinearGradient(x, y + CELL - 12, x, y + CELL - 1);
+      shade.addColorStop(0, "rgba(0, 0, 0, 0)");
+      shade.addColorStop(1, "rgba(0, 0, 0, 0.35)");
+      g.fillStyle = shade;
+      g.fillRect(x + 1, y + CELL - 12, CELL - 2, 11);
+
+      // Component outline
+      g.strokeStyle = "rgba(0, 0, 0, 0.5)";
+      g.lineWidth = 1;
+      g.strokeRect(x + 1.5, y + 1.5, CELL - 3, CELL - 3);
+
+      g.restore();
+    }
+
+    // Draw the falling piece in its own color (1px inset so the grid
+    // lines stay visible around blocks).
     function drawPiece() {
-      ctx.fillStyle = "#999";
       const { matrix, x, y } = piece;
       for (let r = 0; r < matrix.length; r++) {
         for (let c = 0; c < matrix[r].length; c++) {
           if (!matrix[r][c]) continue;
-          ctx.fillRect((x + c) * CELL + 1, (y + r) * CELL + 1, CELL - 2, CELL - 2);
+          drawBlock(ctx, (x + c) * CELL, (y + r) * CELL, COLORS[piece.name], piece.name);
         }
       }
     }
 
-    // Draw the locked stack from the board grid (a dimmer gray than the
-    // falling piece so stacking is easy to read in the plain theme).
+    // Draw the locked stack: each cell keeps the color of the piece that
+    // locked there, slightly dimmed so the stack reads as settled next
+    // to the bright falling piece.
     function drawStack() {
-      ctx.fillStyle = "#666";
       for (let r = 0; r < ROWS; r++) {
         for (let c = 0; c < COLS; c++) {
           if (!board[r][c]) continue;
-          ctx.fillRect(c * CELL + 1, r * CELL + 1, CELL - 2, CELL - 2);
+          drawBlock(ctx, c * CELL, r * CELL, COLORS[board[r][c]], board[r][c], true);
         }
       }
     }
@@ -307,11 +438,10 @@
       const m = nextPiece.matrix;
       const ox = Math.floor((nextCanvas.width - m[0].length * CELL) / 2);
       const oy = Math.floor((nextCanvas.height - m.length * CELL) / 2);
-      nctx.fillStyle = "#999";
       for (let r = 0; r < m.length; r++) {
         for (let c = 0; c < m[r].length; c++) {
           if (!m[r][c]) continue;
-          nctx.fillRect(ox + c * CELL + 1, oy + r * CELL + 1, CELL - 2, CELL - 2);
+          drawBlock(nctx, ox + c * CELL, oy + r * CELL, COLORS[nextPiece.name], nextPiece.name);
         }
       }
     }
@@ -426,6 +556,7 @@
       get board() { return board; },
       get paused() { return paused; },
       get gameOver() { return gameOver; },
+      get colors() { return COLORS; },
       get score() { return score; },
       get level() { return level; },
       get lines() { return lines; },

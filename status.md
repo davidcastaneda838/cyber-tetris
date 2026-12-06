@@ -39,15 +39,14 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- MVP complete and user-verified (steps 1-9). Phase 2 (cyberpunk theme) is broken down in "Next up" below; next work: step 10 — per-piece neon colors.
+- Step 11 IN PROGRESS: neon glow. Plan: shadowBlur glow around every block + bright top rim edge; pre-render each piece's finished block ONCE into an offscreen sprite (glow included) and drawImage per cell — live shadowBlur on ~200 blocks per frame would be a perf killer. Next: agent-verify (glow halo pixels outside blocks, unchanged base/motif/finish, dimmed stack glow, preview glow, render-time budget), then present for review.
 
 ## Next up
 
 <!-- The next ~10 bite-size steps as checkboxes. One step = few files + one commit. -->
 <!-- EVERY step needs a `check:` line — the runnable command or exact manual action that proves it done. -->
 
-- [ ] step 10: piece colors — each tetromino gets its own neon color (I cyan, O yellow, T purple, S green, Z red, J blue, L orange); board stores color index instead of 1 so locked cells keep their color; board + preview render in color
-  check: every piece is visibly distinct in color; locked cells keep the color they locked as; preview shows the next piece's color
+- [x] step 10: piece colors + glossy circuit chips — per-piece neon palette (COLORS map); board cells store the piece name so locked cells keep their color; drawBlock() renders every cell as a glossy PCB component: colored base, per-piece printed circuit motif (PRINTS map: I bus traces, O CPU die + pads, T branch, S/Z curves, J/L hooks with pads), strong gloss + specular hot-spot, shaded bottom, component outline; stack dimmed 0.8; falling/stack/preview all share the treatment; agent-verified (pixel-exact colors ×7, per-motif ink landmarks, motif distinctness, gloss delta, dimmed stack) + approved by user review 2026-12-06
 - [ ] step 11: neon glow — canvas shadowBlur glow on falling piece, stack and preview blocks; brighter block edges
   check: screenshot shows visible glow around blocks; game still runs smoothly, no console errors
 - [ ] step 12: themed backdrop — scanline overlay + dark gradient background, neon cyan board frame, restyled HUD panel
