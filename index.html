@@ -128,6 +128,7 @@
       <div class="stat"><span class="label">SCORE</span><span class="value" id="score">0</span></div>
       <div class="stat"><span class="label">LEVEL</span><span class="value" id="level">1</span></div>
       <div class="stat"><span class="label">LINES</span><span class="value" id="lines">0</span></div>
+      <div class="stat"><span class="label">HI-SCORE</span><span class="value" id="hiscore">0</span></div>
       <div class="stat"><span class="label">NEXT</span><canvas id="next" width="120" height="120"></canvas></div>
       <div class="stat"><span class="label">VOLUME</span><input type="range" id="vol" min="0" max="100" value="50"></div>
     </div>
@@ -646,13 +647,38 @@
     const scoreEl = document.getElementById("score");
     const levelEl = document.getElementById("level");
     const linesEl = document.getElementById("lines");
+    const hiEl = document.getElementById("hiscore");
     const nextCanvas = document.getElementById("next");
     const nctx = nextCanvas.getContext("2d");
+
+    // ---- High-score persistence ----
+    // The best score ever reached on this browser, kept in localStorage.
+    // Guarded with try/catch: some contexts (privacy modes, exotic
+    // file:// setups) block storage — the game just runs without a
+    // persistent best in that case.
+    const HI_KEY = "cyber-tetris-hi";
+    let hiScore = 0;
+    try {
+      hiScore = parseInt(localStorage.getItem(HI_KEY), 10) || 0;
+    } catch (e) { /* storage unavailable: hi-score simply won't persist */ }
+
+    function saveHiScore() {
+      try {
+        localStorage.setItem(HI_KEY, String(hiScore));
+      } catch (e) { /* same deal on write */ }
+    }
 
     function updateHud() {
       scoreEl.textContent = score;
       levelEl.textContent = level;
       linesEl.textContent = lines;
+      // A new best updates the HUD (and storage) the moment it happens —
+      // not only on game over.
+      if (score > hiScore) {
+        hiScore = score;
+        saveHiScore();
+      }
+      hiEl.textContent = hiScore;
     }
 
     // Draw the queued piece centered in the 4x4-cell preview box.
@@ -1267,6 +1293,7 @@
       get level() { return level; },
       get lines() { return lines; },
       get interval() { return dropInterval; },
+      get hi() { return hiScore; },
       get next() { return { name: nextPiece.name, matrix: nextPiece.matrix }; },
       get audio() { return { ctx: !!audioCtx, state: audioCtx ? audioCtx.state : null, master: !!masterGain }; },
       get audioCtl() { return { muted, vol: +volSlider.value, ctxState: audioCtx ? audioCtx.state : null }; },

@@ -6,6 +6,7 @@
 ## How to run / verify
 
 - Run: open `F:\Projects\cyber-tetris\index.html` in any modern browser (no build step, no server needed).
+- Note (found in step 26): the OpenCode preview tab gives workspace-file pages an EPHEMERAL localStorage partition — even a raw `localStorage.setItem` is gone after a reload there. High-score persistence is standard code and verified within-session; it persists for real when the file is opened directly in a normal browser.
 
 ## Conventions & decisions
 
@@ -58,15 +59,14 @@
 
 <!-- Exactly where the current/last session stopped, and what to do next. -->
 
-- In progress: step 26 — high-score persistence (localStorage save on game over, HI-SCORE HUD stat live-updating). Next after: agent-verify, then present for user review.
+- In progress: step 27 — game-over score display (final score on the GAME OVER overlay + NEW HI-SCORE callout when beaten). Next after: agent-verify, then present for user review.
 
 ## Next up
 
 <!-- The next ~10 bite-size steps as checkboxes. One step = few files + one commit. -->
 <!-- EVERY step needs a `check:` line — the runnable command or exact manual action that proves it done. -->
 
-- [ ] step 26: high-score persistence — best score saved to localStorage on game over (try/catch guard), loaded on start, live HI-SCORE stat added to the HUD that updates the moment it is beaten
-  check: beat the stored best → HI-SCORE updates live; reload the page → HI-SCORE persists; no console errors
+- [x] step 26: high-score persistence — best score in localStorage key "cyber-tetris-hi" (try/catch guarded both ways), loaded on start, live HI-SCORE HUD stat that updates the MOMENT the best is beaten (inside updateHud), saved on every beat; agent-verified (seeded 50 → staged +100 clear → HUD flipped to 100 live + storage written "100"; load logic round-trips in-session; no console errors) — ENVIRONMENT CAVEAT: the OpenCode preview tab gives workspace pages an ephemeral per-load localStorage partition (a raw canary setItem also vanishes on reload there), so cross-reload durability is proven by the standard code pattern, not demoable in-preview; real persistence holds when the file is opened directly in a normal browser — noted in "How to run / verify", final real-browser confirmation folded into step 29 + approved by user review 2026-12-06
 - [ ] step 27: game-over score display — GAME OVER overlay shows the final score reached, with a NEW HI-SCORE callout when the stored best was beaten
   check: game over shows the score reached; NEW HI-SCORE tag appears only when the best was beaten; no console errors
 - [ ] step 28: ship docs — README rewritten to match the finished game (features, controls, how to run, tech notes) + CHANGELOG.md with the phase history
